@@ -253,6 +253,27 @@ button{-webkit-tap-highlight-color:transparent}
 
 .empty{padding:28px 14px;text-align:center;font-size:13px;color:var(--ink-3)}
 
+/* ---------- 城市搜索 / 多选 ---------- */
+.city-in{position:relative}
+.fld #citySearch{padding-right:2px}
+.fld #citySearch::placeholder{font-weight:400;font-size:12.5px;color:var(--ink-3);opacity:1}
+.fld #citySearch::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.picked{display:flex;flex-wrap:wrap;gap:6px;padding:3px 0 5px}
+.picked:empty{display:none}
+.pick{display:inline-flex;align-items:center;padding:3px 2px 3px 10px;border-radius:999px;background:var(--pine-soft);color:var(--pine);font-size:13px;font-weight:700;line-height:1.3}
+.pick button{border:0;background:none;color:inherit;font-size:16px;line-height:1;padding:3px 7px;cursor:pointer;opacity:.65;font-family:inherit}
+.sug{position:absolute;left:0;right:0;top:100%;z-index:30;margin-top:4px;background:var(--card);border:1px solid var(--ink);border-radius:10px;box-shadow:0 10px 24px rgba(27,38,33,.16);max-height:272px;overflow:auto;padding:4px}
+.sug button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:10px;font-size:14.5px;font-weight:600;color:var(--ink);border-radius:7px;cursor:pointer;font-family:inherit}
+.sug button:hover,.sug button:active{background:var(--pine-soft)}
+.sug button em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--ink-3)}
+.sug .sug-all{justify-content:center;border-top:1px dashed var(--line);border-radius:0 0 7px 7px;color:var(--pine)}
+.sug-hint{margin:0;padding:8px 10px;font-size:12px;color:var(--ink-3);line-height:1.5}
+.sug-hint b{color:var(--pine)}
+/* 让城市下拉建议浮出行程单，不被圆角卡片裁掉 */
+.trip{overflow:visible}
+.trip-head{border-radius:9px 9px 0 0}
+.foot{margin-top:26px}
+
 /* ---------- 数据面板 ---------- */
 .mask{position:fixed;inset:0;background:rgba(18,26,22,.44);z-index:40;display:flex;align-items:flex-end}
 .sheet{
@@ -309,17 +330,21 @@ details.sfield textarea{margin:8px 0}
       <h1>开没开</h1>
       <span class="seal">行前<br>核对</span>
     </div>
-    <p class="lede">选好城市和日期，哪些开着、哪些要提前约、哪天会闭馆，一眼看完。</p>
+    <p class="lede">选好城市（可一次选几个）和日期，哪些开着、哪些要提前约、哪天会闭馆，一眼看完。</p>
   </header>
 
   <!-- ===== 行程单 ===== -->
   <section class="trip" aria-label="行程设置">
     <div class="trip-head"><b>行程单</b><span class="trip-sum" id="tripSum"></span></div>
     <div class="trip-body">
-      <label class="fld">
-        <span>城市</span>
-        <select id="city" aria-label="城市"></select>
-      </label>
+      <div class="fld">
+        <span>城市（可多选 · 输入名字搜索，空格隔开可一次加几个）</span>
+        <div class="picked" id="cityPicked"></div>
+        <div class="city-in">
+          <input id="citySearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="如：杭州 苏州 南京，按回车一次加完" aria-label="搜索城市，可输入多个">
+          <div class="sug" id="citySug" hidden></div>
+        </div>
+      </div>
       <div class="row-dates">
         <label class="fld">
           <span>出发</span>
@@ -2845,11 +2870,11 @@ function cityNames(){ return Object.keys(store.cities); }
 /* ============================================================
    状态
    ============================================================ */
-const state = { city:'北京', start:'', end:'', filter:'all', reopen:'' };
+const state = { cities:['北京'], start:'', end:'', filter:'all', reopen:'' };
 let CURRENT = { days:[], items:[] };
 
 function save(){
-  lsSet(KEY_STATE, JSON.stringify({ city:state.city, start:state.start, end:state.end }));
+  lsSet(KEY_STATE, JSON.stringify({ cities:state.cities, start:state.start, end:state.end }));
 }
 
 /* ============================================================
@@ -2857,38 +2882,114 @@ function save(){
    ============================================================ */
 const $ = function(s){ return document.querySelector(s); };
 
-function buildCityOptions(){
-  const cities = cityNames();
-  if (cities.indexOf(state.city) === -1) state.city = cities[0] || '';
-  $('#city').innerHTML = cities.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('');
-  $('#city').value = state.city;
+/* ---------- 城市搜索 / 多选 ---------- */
+function parseTokens(q){
+  return String(q || '').split(/[\s,，、;；/]+/).map(function(t){ return t.trim(); }).filter(Boolean);
+}
+function findMatches(tok, pool){
+  let m = pool.filter(function(c){ return c === tok; });
+  if (m.length) return m;
+  m = pool.filter(function(c){ return c.indexOf(tok) === 0; });
+  if (m.length) return m;
+  return pool.filter(function(c){ return c.indexOf(tok) > -1; });
+}
+function renderPicked(){
+  $('#cityPicked').innerHTML = state.cities.map(function(c){
+    return '<span class="pick">' + esc(c) + '<button type="button" data-act="rmCity" data-city="' + esc(c) + '" aria-label="移除' + esc(c) + '">×</button></span>';
+  }).join('');
+}
+function closeSug(){ const b = $('#citySug'); if (b) b.hidden = true; }
+function sugHTML(){
+  const toks = parseTokens($('#citySearch').value);
+  const kw = toks.length ? toks[toks.length - 1] : '';
+  const all = cityNames();
+  const rest = all.filter(function(c){ return state.cities.indexOf(c) === -1; });
+  const hits = kw ? findMatches(kw, rest) : rest;
+  let html = '';
+  if (toks.length > 1){
+    html += '<p class="sug-hint">按回车一次加入：<b>' + esc(toks.join('、')) + '</b></p>';
+  }
+  if (!rest.length){
+    html += '<p class="sug-hint">全部城市都已经选上了</p>';
+  } else if (!hits.length){
+    html += '<p class="sug-hint">没有找到「' + esc(kw) + '」相关的城市</p>';
+  } else {
+    html += hits.slice(0, 8).map(function(c){
+      return '<button type="button" data-act="addCity" data-city="' + esc(c) + '">' + esc(c) + '<em>' + (store.cities[c] || []).length + ' 个景点</em></button>';
+    }).join('');
+    if (hits.length > 8) html += '<p class="sug-hint">还有 ' + (hits.length - 8) + ' 个，再多打一个字缩小范围</p>';
+  }
+  if (rest.length > 1 && !kw){
+    html += '<button type="button" class="sug-all" data-act="addAllCity">把剩下的 ' + rest.length + ' 个城市全加上</button>';
+  }
+  return html;
+}
+function openSug(){
+  const box = $('#citySug');
+  box.innerHTML = sugHTML();
+  box.hidden = false;
+}
+function addCity(c){
+  if (cityNames().indexOf(c) === -1) return;
+  if (state.cities.indexOf(c) === -1) state.cities.push(c);
+  state.filter = 'all';
+  $('#citySearch').value = '';
+  renderPicked(); closeSug(); render();
+}
+function commitInput(){
+  const inp = $('#citySearch');
+  const toks = parseTokens(inp.value);
+  if (!toks.length){ closeSug(); return; }
+  const all = cityNames();
+  const added = [], miss = [], dup = [], amb = [];
+  toks.forEach(function(t){
+    const m = findMatches(t, all);
+    const fresh = m.filter(function(c){ return state.cities.indexOf(c) === -1 && added.indexOf(c) === -1; });
+    if (!m.length) miss.push(t);
+    else if (!fresh.length) dup.push(t);
+    else if (fresh.length === 1) added.push(fresh[0]);
+    else amb.push(t + '（' + fresh.slice(0,4).join('、') + ' 等' + fresh.length + '个）');
+  });
+  if (added.length){
+    state.cities = state.cities.concat(added);
+    state.filter = 'all';
+    inp.value = '';
+    renderPicked(); closeSug(); render();
+  }
+  if (miss.length) toast('没找到：' + miss.join('、'));
+  else if (amb.length) toast('匹配到多个：' + amb.join('；') + '，打全一点');
+  else if (added.length) toast('已加入：' + added.join('、'));
+  else if (dup.length) toast('已经选过了：' + dup.join('、'));
+  if (!added.length) openSug();
 }
 
 function render(){
   const days = buildDays(state.start, state.end);
-  const spots = getSpots(state.city);
+  const items = [];
 
-  const items = spots.map(function(a){
-    const infos = days.map(function(d){ return dayInfo(a, d); });
-    const closedIdx = [], openIdx = [];
-    infos.forEach(function(inf,i){
-      if (inf.code === 'closed' || inf.code === 'season') closedIdx.push(i); else openIdx.push(i);
+  state.cities.forEach(function(city){
+    getSpots(city).forEach(function(a){
+      const infos = days.map(function(d){ return dayInfo(a, d); });
+      const closedIdx = [], openIdx = [];
+      infos.forEach(function(inf,i){
+        if (inf.code === 'closed' || inf.code === 'season') closedIdx.push(i); else openIdx.push(i);
+      });
+      let g;
+      if (closedIdx.length === days.length) g = 'off';
+      else if (closedIdx.length > 0) g = 'warn';
+      else if (a.b === 'must') g = 'must';
+      else g = 'free';
+
+      const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
+      /* 预约窗口是否已开：可提前 adv 天约，今天还没进到窗口内就是"未开放" */
+      const waitOpen = (a.b === 'must' && a.adv > 0 && dUntil > a.adv);
+      const openDate = waitOpen ? toISO(addDays(days[0], -a.adv)) : '';
+
+      items.push({ a:a, city:city, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil });
     });
-    let g;
-    if (closedIdx.length === days.length) g = 'off';
-    else if (closedIdx.length > 0) g = 'warn';
-    else if (a.b === 'must') g = 'must';
-    else g = 'free';
-
-    const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
-    /* 预约窗口是否已开：可提前 adv 天约，今天还没进到窗口内就是"未开放" */
-    const waitOpen = (a.b === 'must' && a.adv > 0 && dUntil > a.adv);
-    const openDate = waitOpen ? toISO(addDays(days[0], -a.adv)) : '';
-
-    return { a:a, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil };
   });
 
-  CURRENT = { days:days, items:items };
+  CURRENT = { days:days, items:items, cities:state.cities.slice() };
 
   renderTrip(days);
   renderAlerts(days, items);
@@ -2923,7 +3024,7 @@ function renderAlerts(days, items){
       warn.map(function(it){
         const cl = it.closedIdx.map(function(i){ return mdShort(days[i]) + ' ' + WD[days[i].getDay()]; }).join('、');
         const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(days[i]); }).join('、');
-        return '<li><b>' + esc(it.a.n) + '</b><span>' + esc(cl) + ' 不开放' + (op ? ' · 可改到 ' + esc(op) : '') + '</span></li>';
+        return '<li><b>' + esc(it.city) + ' · ' + esc(it.a.n) + '</b><span>' + esc(cl) + ' 不开放' + (op ? ' · 可改到 ' + esc(op) : '') + '</span></li>';
       }).join('') + '</ul></section>');
   }
 
@@ -2933,7 +3034,7 @@ function renderAlerts(days, items){
       '<p>这些景点现在还不能约，到标注日期才会放票，记进日历：</p><ul>' +
       waitList.map(function(it){
         const od = toDate(it.openDate);
-        return '<li><b>' + esc(it.a.n) + '</b><span>' + mdShort(od) + ' ' + WD[od.getDay()] + ' 起可约' +
+        return '<li><b>' + esc(it.city) + ' · ' + esc(it.a.n) + '</b><span>' + mdShort(od) + ' ' + WD[od.getDay()] + ' 起可约' +
           (it.a.rt ? ' · ' + esc(it.a.rt) + ' 放票' : '') + '</span></li>';
       }).join('') + '</ul></section>');
   }
@@ -2973,7 +3074,7 @@ function renderList(days, items){
     html += '<section class="sec ' + g + '"><h2 class="sec-h">' + titles[g] + ' <em>' + arr.length + '</em></h2>' +
       arr.map(function(it){ return cardHTML(it, days, openKey); }).join('') + '</section>';
   });
-  if (!html) html = '<p class="empty">这个筛选下没有景点，换个条件看看。</p>';
+  if (!html) html = '<p class="empty">' + (state.cities.length ? '这个筛选下没有景点，换个条件看看。' : '先在上面输入城市名，选一个或几个城市。') + '</p>';
   $('#list').innerHTML = html;
   state.reopen = '';
 }
@@ -2981,7 +3082,7 @@ function renderList(days, items){
 function cardHTML(it, days, openKey){
   const a = it.a, infos = it.infos, g = it.g;
   const bd = badgeOf(a, g);
-  const key = state.city + '|' + a.n;
+  const key = it.city + '|' + a.n;
   const isOpen = key === openKey;
 
   const daysHTML = infos.map(function(inf, i){
@@ -3016,7 +3117,7 @@ function cardHTML(it, days, openKey){
   return '<article class="card' + (isOpen ? ' open' : '') + '" data-g="' + g + '" data-key="' + esc(key) + '">' +
     '<button type="button" class="card-head" data-act="toggle" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
       '<span class="ch-main"><b class="ch-title">' + esc(a.n) + '</b>' +
-      '<span class="meta">' + esc(a.t) + ' · ' + esc(state.city) + ' ' + tag + edTag + '</span></span>' +
+      '<span class="meta">' + esc(it.city) + ' · ' + esc(a.t) + ' ' + tag + edTag + '</span></span>' +
       '<span class="badge ' + bd.cls + '">' + esc(bd.txt) + '</span>' +
     '</button>' +
     '<div class="days">' + daysHTML + '</div>' +
@@ -3110,8 +3211,10 @@ function applyDataset(ds){
   store = { meta: ds.meta, cities: ds.cities };
   lsSet(KEY_DATA, JSON.stringify(store));
   $('#dataDate').textContent = store.meta.date || DATA_META.date;
-  if (cityNames().indexOf(state.city) === -1) state.city = cityNames()[0] || '';
-  buildCityOptions();
+  const names = cityNames();
+  state.cities = state.cities.filter(function(c){ return names.indexOf(c) > -1; });
+  if (!state.cities.length) state.cities = names.slice(0, 1);
+  renderPicked();
   render();
   if (changes.length){
     showUpdate(changes, '数据已更新至 ' + (store.meta.date || '—'));
@@ -3218,6 +3321,7 @@ function closeSheet(){
    交互
    ============================================================ */
 document.addEventListener('click', function(e){
+  if (!e.target.closest('.city-in')) closeSug();
   const chip = e.target.closest('.chip');
   if (chip){ state.filter = chip.dataset.f; render(); return; }
 
@@ -3225,6 +3329,22 @@ document.addEventListener('click', function(e){
   if (!el) return;
   const act = el.dataset.act;
 
+  if (act === 'rmCity'){
+    const c = el.dataset.city;
+    state.cities = state.cities.filter(function(x){ return x !== c; });
+    state.filter = 'all';
+    renderPicked(); render();
+    return;
+  }
+  if (act === 'addCity'){ addCity(el.dataset.city); return; }
+  if (act === 'addAllCity'){
+    state.cities = cityNames().slice();
+    state.filter = 'all';
+    $('#citySearch').value = '';
+    renderPicked(); closeSug(); render();
+    toast('已选全部 ' + state.cities.length + ' 个城市');
+    return;
+  }
   if (act === 'toggle'){
     const card = el.closest('.card');
     const det = card.querySelector('.detail');
@@ -3249,7 +3369,10 @@ document.addEventListener('click', function(e){
     lsDel(KEY_DATA);
     $('#dataDate').textContent = DATA_META.date;
     $('#updateBanner').innerHTML = '';
-    buildCityOptions(); render(); updateSheet();
+    const names = cityNames();
+    state.cities = state.cities.filter(function(c){ return names.indexOf(c) > -1; });
+    if (!state.cities.length) state.cities = names.slice(0, 1);
+    renderPicked(); render(); updateSheet();
     toast('已恢复内置数据');
     return;
   }
@@ -3326,7 +3449,13 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'Escape' && !$('#mask').hidden) closeSheet();
 });
 
-$('#city').addEventListener('change', function(){ state.city = this.value; state.filter = 'all'; render(); });
+$('#citySearch').addEventListener('input', openSug);
+$('#citySearch').addEventListener('focus', openSug);
+$('#citySearch').addEventListener('keydown', function(e){
+  if (e.key === 'Enter'){ e.preventDefault(); commitInput(); }
+  else if (e.key === 'Escape'){ closeSug(); this.blur(); }
+});
+$('#citySug').addEventListener('mousedown', function(e){ e.preventDefault(); });
 $('#start').addEventListener('change', function(){
   if (!this.value) return;
   state.start = this.value;
@@ -3346,7 +3475,8 @@ $('#end').addEventListener('change', function(){
 function buildClip(){
   const days = CURRENT.days, items = CURRENT.items;
   const L = [];
-  L.push('【' + state.city + '】' + mdShort(days[0]) + '–' + mdShort(days[days.length-1]) + '（' + days.length + '天）行前核对');
+  const multi = state.cities.length > 1;
+  L.push('【' + state.cities.join('、') + '】' + mdShort(days[0]) + '–' + mdShort(days[days.length-1]) + '（' + days.length + '天）行前核对');
   const gs = [ ['must','需提前预约'], ['free','免预约 / 买票即进'], ['warn','有闭馆日（需避开）'], ['off','行程内不开放'] ];
   gs.forEach(function(pair){
     const arr = items.filter(function(it){ return it.g === pair[0]; });
@@ -3355,7 +3485,7 @@ function buildClip(){
     L.push('■ ' + pair[1] + '（' + arr.length + '）');
     arr.forEach(function(it){
       const a = it.a;
-      let s = '· ' + a.n;
+      let s = '· ' + (multi ? it.city + '｜' : '') + a.n;
       if (pair[0] === 'warn' || pair[0] === 'off'){
         s += '｜' + it.closedIdx.map(function(i){ return mdShort(days[i]); }).join('、') + ' 不开放';
         if (it.openIdx.length) s += '，可去 ' + it.openIdx.map(function(i){ return mdShort(days[i]); }).join('、');
@@ -3410,7 +3540,10 @@ function fallbackCopy(text){
   try { saved = JSON.parse(lsGet(KEY_STATE) || 'null'); } catch(e){}
 
   const cities = cityNames();
-  state.city = (saved && saved.city && cities.indexOf(saved.city) > -1) ? saved.city : (cities[0] || '北京');
+  let sc = (saved && Array.isArray(saved.cities)) ? saved.cities.slice() : ((saved && saved.city) ? [saved.city] : []);
+  sc = sc.filter(function(c, i){ return cities.indexOf(c) > -1 && sc.indexOf(c) === i; });
+  if (!sc.length) sc = [cities[0] || '北京'];
+  state.cities = sc;
 
   const defStart = toISO(addDays(TODAY, 2));
   const defEnd = toISO(addDays(TODAY, 5));
@@ -3420,7 +3553,7 @@ function fallbackCopy(text){
 
   state.start = s; state.end = e;
 
-  buildCityOptions();
+  renderPicked();
   $('#start').value = state.start;
   $('#end').value = state.end;
 
