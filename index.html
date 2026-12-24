@@ -274,6 +274,34 @@ button{-webkit-tap-highlight-color:transparent}
 .trip-head{border-radius:9px 9px 0 0}
 .foot{margin-top:26px}
 
+/* ---------- 游玩天数 / 城市顺序 ---------- */
+.clist{list-style:none;margin:6px 0 0;padding:0}
+.clist:empty{display:none}
+.crow{display:flex;align-items:center;gap:5px;padding:7px 0}
+.crow+.crow{border-top:1px dashed var(--line)}
+.cno{flex:0 0 19px;height:19px;border-radius:50%;background:var(--pine);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.crow.cut .cno,.crow.none .cno{background:var(--stamp)}
+.cmain{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.cmain b{font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crange{font-size:11.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow.cut .crange,.crow.none .crange{color:var(--stamp);font-weight:600}
+.cstep{flex:0 0 auto;display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:999px;background:var(--card)}
+.cstep button{width:27px;height:28px;border:0;background:none;font-size:17px;line-height:1;color:var(--pine);cursor:pointer;font-family:inherit;padding:0}
+.cstep button:disabled{color:var(--line-2);cursor:default}
+.cstep em{font-style:normal;min-width:15px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.cstep i{font-style:normal;font-size:11px;color:var(--ink-3);padding-right:7px;margin-left:-2px}
+.cico{flex:0 0 22px;height:28px;border:0;background:none;color:var(--ink-3);font-size:14px;line-height:1;cursor:pointer;padding:0;font-family:inherit}
+.cico:disabled{opacity:.22;cursor:default}
+.cico.rm{font-size:18px;color:var(--ink-2)}
+.chint{margin:8px 0 0;font-size:12px;line-height:1.6;color:var(--ink-2)}
+.chint b{color:var(--pine)}
+.chint.bad{color:var(--stamp)}
+.chint.bad b{color:var(--stamp)}
+.chint button{border:0;background:none;padding:0;font:inherit;color:var(--pine);font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+/* 卡片里的日期格：按该城市分到的天数自适应宽度 */
+.days{display:flex;flex-wrap:wrap;gap:6px}
+.day{flex:1 1 42px;max-width:96px}
+
 /* ---------- 数据面板 ---------- */
 .mask{position:fixed;inset:0;background:rgba(18,26,22,.44);z-index:40;display:flex;align-items:flex-end}
 .sheet{
@@ -339,11 +367,12 @@ details.sfield textarea{margin:8px 0}
     <div class="trip-body">
       <div class="fld">
         <span>城市（可多选 · 输入名字搜索，空格隔开可一次加几个）</span>
-        <div class="picked" id="cityPicked"></div>
         <div class="city-in">
-          <input id="citySearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="如：杭州 苏州 南京，按回车一次加完" aria-label="搜索城市，可输入多个">
+          <input id="citySearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="输入城市名搜索，如：杭州 苏州，按回车一次加完" aria-label="搜索城市，可输入多个">
           <div class="sug" id="citySug" hidden></div>
         </div>
+        <ol class="clist" id="cityList" aria-label="已选城市与游玩天数"></ol>
+        <p class="chint" id="cityHint" hidden></p>
       </div>
       <div class="row-dates">
         <label class="fld">
@@ -2739,6 +2768,15 @@ const KEY_STATE='kaimenkai.v1', KEY_DATA='kaimenkai.data', KEY_SRC='kaimenkai.sr
 /* 默认数据源：任何人第一次打开都会自动去这个地址取最新数据（不用手动填） */
 const DEFAULT_SRC='https://raw.githubusercontent.com/lxbinnn/spots/main/spots-data.json';
 
+/* 每个城市的建议游玩天数：行程按下面「已选城市」的顺序依次切段，
+   每个城市的景点只看它分到的那几天开没开 */
+const CITY_DAYS = {
+  '北京':4, '天津':2, '太原':2, '大同':2, '承德':2, '上海':3, '南京':3, '苏州':2,
+  '无锡':2, '扬州':2, '杭州':3, '宁波':2, '合肥':2, '黄山':3, '济南':2, '青岛':3,
+  '泰安':2, '南昌':2, '福州':2, '厦门':2, '长沙':2, '广州':3, '深圳':2, '珠海':2,
+  '桂林':3, '三亚':4, '海口':2, '成都':4, '重庆':3, '西安':3, '哈尔滨':3
+};
+
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
 function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
@@ -2870,11 +2908,11 @@ function cityNames(){ return Object.keys(store.cities); }
 /* ============================================================
    状态
    ============================================================ */
-const state = { cities:['北京'], start:'', end:'', filter:'all', reopen:'' };
+const state = { cities:['北京'], days:{}, start:'', end:'', filter:'all', reopen:'' };
 let CURRENT = { days:[], items:[] };
 
 function save(){
-  lsSet(KEY_STATE, JSON.stringify({ cities:state.cities, start:state.start, end:state.end }));
+  lsSet(KEY_STATE, JSON.stringify({ cities:state.cities, days:state.days, start:state.start, end:state.end }));
 }
 
 /* ============================================================
@@ -2893,10 +2931,80 @@ function findMatches(tok, pool){
   if (m.length) return m;
   return pool.filter(function(c){ return c.indexOf(tok) > -1; });
 }
-function renderPicked(){
-  $('#cityPicked').innerHTML = state.cities.map(function(c){
-    return '<span class="pick">' + esc(c) + '<button type="button" data-act="rmCity" data-city="' + esc(c) + '" aria-label="移除' + esc(c) + '">×</button></span>';
+function dayWant(c){
+  const v = state.days[c];
+  return (v >= 1 && v <= 14) ? v : (CITY_DAYS[c] || 2);
+}
+function rangeText(days){
+  if (!days.length) return '排不进去';
+  return days.length === 1 ? mdShort(days[0]) : mdShort(days[0]) + '–' + mdShort(days[days.length - 1]);
+}
+/* 按已选城市顺序，把行程天数依次切给每个城市 */
+function buildPlan(){
+  const all = buildDays(state.start, state.end);
+  let cursor = 0, need = 0;
+  const list = state.cities.map(function(c){
+    const want = dayWant(c);
+    need += want;
+    const got = Math.max(0, Math.min(want, all.length - cursor));
+    const days = all.slice(cursor, cursor + got);
+    cursor += got;
+    return { city:c, want:want, got:got, days:days };
+  });
+  return { all:all, list:list, used:cursor, need:need, total:all.length };
+}
+function renderPlan(){
+  const plan = buildPlan();
+  $('#cityList').innerHTML = plan.list.map(function(it, i){
+    const c = it.city;
+    const isNone = it.got === 0;
+    const isCut = it.got > 0 && it.got < it.want;
+    let sub;
+    if (isNone) sub = '天数不够，没排进去';
+    else if (isCut) sub = rangeText(it.days) + ' · 只排到 ' + it.got + '/' + it.want + ' 天';
+    else sub = rangeText(it.days) + ' · ' + it.got + ' 天';
+    return '<li class="crow' + (isNone ? ' none' : isCut ? ' cut' : '') + '" data-city="' + esc(c) + '">' +
+      '<span class="cno">' + (i + 1) + '</span>' +
+      '<span class="cmain"><b>' + esc(c) + '</b><span class="crange">' + esc(sub) + '</span></span>' +
+      '<span class="cstep">' +
+        '<button type="button" data-act="decDays" data-city="' + esc(c) + '" aria-label="' + esc(c) + '少一天"' + (it.want <= 1 ? ' disabled' : '') + '>−</button>' +
+        '<em>' + it.want + '</em><i>天</i>' +
+        '<button type="button" data-act="incDays" data-city="' + esc(c) + '" aria-label="' + esc(c) + '多一天"' + (it.want >= 14 ? ' disabled' : '') + '>+</button>' +
+      '</span>' +
+      '<button type="button" class="cico" data-act="mvCity" data-dir="-1" data-city="' + esc(c) + '" aria-label="上移"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button type="button" class="cico" data-act="mvCity" data-dir="1" data-city="' + esc(c) + '" aria-label="下移"' + (i === plan.list.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button type="button" class="cico rm" data-act="rmCity" data-city="' + esc(c) + '" aria-label="移除' + esc(c) + '">×</button>' +
+    '</li>';
   }).join('');
+
+  const hint = $('#cityHint');
+  const left = plan.total - plan.used;
+  const more = plan.need - plan.total;
+  let html = '', bad = false;
+  if (!plan.list.length){
+    html = '还没有选城市。在上面输入城市名搜索，可以一次加几个。';
+  } else {
+    const head = '行程 ' + plan.total + ' 天，' + plan.list.length + ' 个城市按上面顺序依次排：';
+    if (more > 0){
+      bad = true;
+      html = head + '按游玩天数一共要 <b>' + plan.need + ' 天</b>，还差 ' + more + ' 天。';
+      if (plan.need <= 14){
+        const newEnd = toDate(toISO(addDays(toDate(state.start), plan.need - 1)));
+        html += '<button type="button" data-act="fitEnd">把返程延到 ' + mdShort(newEnd) + '</button>，或者减少某个城市的天数。';
+      } else {
+        html += '单次最多排 14 天，减点天数或者分两趟。';
+      }
+    } else if (left > 0){
+      html = head + '已排 <b>' + plan.used + ' 天</b>，还剩 ' + left + ' 天空着，可以给城市加天数、再加个城市，或把返程提前。';
+    } else {
+      html = head + '刚好排满 <b>' + plan.total + ' 天</b>。';
+    }
+    if (diffDays(state.start, state.end) + 1 > plan.total) html += '（单次最多按 14 天排）';
+  }
+  hint.className = 'chint' + (bad ? ' bad' : '');
+  hint.innerHTML = html;
+  hint.hidden = false;
+  return plan;
 }
 function closeSug(){ const b = $('#citySug'); if (b) b.hidden = true; }
 function sugHTML(){
@@ -2934,7 +3042,7 @@ function addCity(c){
   if (state.cities.indexOf(c) === -1) state.cities.push(c);
   state.filter = 'all';
   $('#citySearch').value = '';
-  renderPicked(); closeSug(); render();
+  closeSug(); render();
 }
 function commitInput(){
   const inp = $('#citySearch');
@@ -2954,7 +3062,7 @@ function commitInput(){
     state.cities = state.cities.concat(added);
     state.filter = 'all';
     inp.value = '';
-    renderPicked(); closeSug(); render();
+    closeSug(); render();
   }
   if (miss.length) toast('没找到：' + miss.join('、'));
   else if (amb.length) toast('匹配到多个：' + amb.join('；') + '，打全一点');
@@ -2965,34 +3073,37 @@ function commitInput(){
 
 function render(){
   const days = buildDays(state.start, state.end);
+  const plan = renderPlan();
   const items = [];
 
-  state.cities.forEach(function(city){
+  plan.list.forEach(function(entry){
+    if (!entry.days.length) return;
+    const city = entry.city, cdays = entry.days;
     getSpots(city).forEach(function(a){
-      const infos = days.map(function(d){ return dayInfo(a, d); });
+      const infos = cdays.map(function(d){ return dayInfo(a, d); });
       const closedIdx = [], openIdx = [];
       infos.forEach(function(inf,i){
         if (inf.code === 'closed' || inf.code === 'season') closedIdx.push(i); else openIdx.push(i);
       });
       let g;
-      if (closedIdx.length === days.length) g = 'off';
+      if (closedIdx.length === cdays.length) g = 'off';
       else if (closedIdx.length > 0) g = 'warn';
       else if (a.b === 'must') g = 'must';
       else g = 'free';
 
-      const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
+      const dUntil = diffDays(TODAY_ISO, toISO(cdays[0]));
       /* 预约窗口是否已开：可提前 adv 天约，今天还没进到窗口内就是"未开放" */
       const waitOpen = (a.b === 'must' && a.adv > 0 && dUntil > a.adv);
-      const openDate = waitOpen ? toISO(addDays(days[0], -a.adv)) : '';
+      const openDate = waitOpen ? toISO(addDays(cdays[0], -a.adv)) : '';
 
-      items.push({ a:a, city:city, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil });
+      items.push({ a:a, city:city, days:cdays, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil });
     });
   });
 
-  CURRENT = { days:days, items:items, cities:state.cities.slice() };
+  CURRENT = { days:days, items:items, cities:state.cities.slice(), plan:plan };
 
   renderTrip(days);
-  renderAlerts(days, items);
+  renderAlerts(days, items, plan);
   renderChips(items);
   renderList(days, items);
   save();
@@ -3009,7 +3120,7 @@ function renderTrip(days){
   $('#tripSum').textContent = s;
 }
 
-function renderAlerts(days, items){
+function renderAlerts(days, items, plan){
   const box = $('#alerts');
   const out = [];
 
@@ -3018,12 +3129,25 @@ function renderAlerts(days, items){
     out.push('<section class="notice notice-amber"><h2>所选日期已经过去</h2><p>换一个出发日期，结果会跟着更新。</p></section>');
   }
 
+  /* 行程天数不够按游玩天数排完时提醒 */
+  const cutC = plan.list.filter(function(it){ return it.got > 0 && it.got < it.want; });
+  const noneC = plan.list.filter(function(it){ return it.got === 0; });
+  if (cutC.length || noneC.length){
+    out.push('<section class="notice notice-amber"><h2>游玩天数不够，有的城市排不下</h2>' +
+      '<p>按你设的游玩天数一共要 ' + plan.need + ' 天，行程只有 ' + plan.total + ' 天。改上面城市的天数、把返程往后延，或点上面行程单里的绿字按钮一键延到够用。</p><ul>' +
+      cutC.map(function(it){
+        return '<li><b>' + esc(it.city) + '</b><span>要 ' + it.want + ' 天，只排到 ' + it.got + ' 天（' + esc(rangeText(it.days)) + '）</span></li>';
+      }).join('') +
+      (noneC.length ? '<li><b>' + noneC.length + ' 个城市没排进去</b><span>' + esc(noneC.map(function(it){ return it.city; }).join('、')) + '</span></li>' : '') +
+      '</ul></section>');
+  }
+
   const warn = items.filter(function(it){ return it.g === 'warn'; });
   if (warn.length){
     out.push('<section class="notice notice-red"><h2>行程内要避开的闭馆日</h2><ul>' +
       warn.map(function(it){
-        const cl = it.closedIdx.map(function(i){ return mdShort(days[i]) + ' ' + WD[days[i].getDay()]; }).join('、');
-        const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(days[i]); }).join('、');
+        const cl = it.closedIdx.map(function(i){ return mdShort(it.days[i]) + ' ' + WD[it.days[i].getDay()]; }).join('、');
+        const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(it.days[i]); }).join('、');
         return '<li><b>' + esc(it.city) + ' · ' + esc(it.a.n) + '</b><span>' + esc(cl) + ' 不开放' + (op ? ' · 可改到 ' + esc(op) : '') + '</span></li>';
       }).join('') + '</ul></section>');
   }
@@ -3072,14 +3196,15 @@ function renderList(days, items){
     const arr = items.filter(function(it){ return it.g === g; });
     if (!arr.length) return;
     html += '<section class="sec ' + g + '"><h2 class="sec-h">' + titles[g] + ' <em>' + arr.length + '</em></h2>' +
-      arr.map(function(it){ return cardHTML(it, days, openKey); }).join('') + '</section>';
+      arr.map(function(it){ return cardHTML(it, openKey); }).join('') + '</section>';
   });
   if (!html) html = '<p class="empty">' + (state.cities.length ? '这个筛选下没有景点，换个条件看看。' : '先在上面输入城市名，选一个或几个城市。') + '</p>';
   $('#list').innerHTML = html;
   state.reopen = '';
 }
 
-function cardHTML(it, days, openKey){
+function cardHTML(it, openKey){
+  const days = it.days;
   const a = it.a, infos = it.infos, g = it.g;
   const bd = badgeOf(a, g);
   const key = it.city + '|' + a.n;
@@ -3214,7 +3339,6 @@ function applyDataset(ds){
   const names = cityNames();
   state.cities = state.cities.filter(function(c){ return names.indexOf(c) > -1; });
   if (!state.cities.length) state.cities = names.slice(0, 1);
-  renderPicked();
   render();
   if (changes.length){
     showUpdate(changes, '数据已更新至 ' + (store.meta.date || '—'));
@@ -3332,8 +3456,9 @@ document.addEventListener('click', function(e){
   if (act === 'rmCity'){
     const c = el.dataset.city;
     state.cities = state.cities.filter(function(x){ return x !== c; });
+    delete state.days[c];
     state.filter = 'all';
-    renderPicked(); render();
+    render();
     return;
   }
   if (act === 'addCity'){ addCity(el.dataset.city); return; }
@@ -3341,8 +3466,36 @@ document.addEventListener('click', function(e){
     state.cities = cityNames().slice();
     state.filter = 'all';
     $('#citySearch').value = '';
-    renderPicked(); closeSug(); render();
+    closeSug(); render();
     toast('已选全部 ' + state.cities.length + ' 个城市');
+    return;
+  }
+  if (act === 'decDays' || act === 'incDays'){
+    const c = el.dataset.city;
+    const cur = dayWant(c);
+    const nv = Math.max(1, Math.min(14, cur + (act === 'incDays' ? 1 : -1)));
+    if (nv !== cur){ state.days[c] = nv; state.filter = 'all'; render(); }
+    return;
+  }
+  if (act === 'mvCity'){
+    const c = el.dataset.city, dir = Number(el.dataset.dir);
+    const i = state.cities.indexOf(c), j = i + dir;
+    if (i > -1 && j >= 0 && j < state.cities.length){
+      state.cities[i] = state.cities[j]; state.cities[j] = c;
+      render();
+    }
+    return;
+  }
+  if (act === 'fitEnd'){
+    const plan = CURRENT.plan;
+    if (plan && plan.need > plan.total && plan.need <= 14){
+      state.end = toISO(addDays(toDate(state.start), plan.need - 1));
+      $('#end').value = state.end;
+      render();
+      toast('返程已延到 ' + mdShort(toDate(state.end)));
+    } else if (plan && plan.need > 14){
+      toast('单次最多排 14 天，减点天数或分两趟');
+    }
     return;
   }
   if (act === 'toggle'){
@@ -3372,7 +3525,7 @@ document.addEventListener('click', function(e){
     const names = cityNames();
     state.cities = state.cities.filter(function(c){ return names.indexOf(c) > -1; });
     if (!state.cities.length) state.cities = names.slice(0, 1);
-    renderPicked(); render(); updateSheet();
+    render(); updateSheet();
     toast('已恢复内置数据');
     return;
   }
@@ -3473,10 +3626,13 @@ $('#end').addEventListener('change', function(){
    复制行前清单
    ============================================================ */
 function buildClip(){
-  const days = CURRENT.days, items = CURRENT.items;
+  const days = CURRENT.days, items = CURRENT.items, plan = CURRENT.plan;
   const L = [];
   const multi = state.cities.length > 1;
   L.push('【' + state.cities.join('、') + '】' + mdShort(days[0]) + '–' + mdShort(days[days.length-1]) + '（' + days.length + '天）行前核对');
+  if (plan) plan.list.forEach(function(it){
+    L.push('　' + it.city + ' ' + (it.got ? rangeText(it.days) + '（' + it.got + '天' + (it.got < it.want ? '，按' + it.want + '天排不下' : '') + '）' : '没排进去（天数不够）'));
+  });
   const gs = [ ['must','需提前预约'], ['free','免预约 / 买票即进'], ['warn','有闭馆日（需避开）'], ['off','行程内不开放'] ];
   gs.forEach(function(pair){
     const arr = items.filter(function(it){ return it.g === pair[0]; });
@@ -3487,8 +3643,8 @@ function buildClip(){
       const a = it.a;
       let s = '· ' + (multi ? it.city + '｜' : '') + a.n;
       if (pair[0] === 'warn' || pair[0] === 'off'){
-        s += '｜' + it.closedIdx.map(function(i){ return mdShort(days[i]); }).join('、') + ' 不开放';
-        if (it.openIdx.length) s += '，可去 ' + it.openIdx.map(function(i){ return mdShort(days[i]); }).join('、');
+        s += '｜' + it.closedIdx.map(function(i){ return mdShort(it.days[i]); }).join('、') + ' 不开放';
+        if (it.openIdx.length) s += '，可去 ' + it.openIdx.map(function(i){ return mdShort(it.days[i]); }).join('、');
       }
       if (a.b === 'must' || a.b === 'recommend'){
         s += '｜' + (a.adv ? '提前' + a.adv + '天' : '需预约') + (a.rt ? ' ' + a.rt + '放票' : '');
@@ -3545,6 +3701,14 @@ function fallbackCopy(text){
   if (!sc.length) sc = [cities[0] || '北京'];
   state.cities = sc;
 
+  state.days = {};
+  if (saved && saved.days && typeof saved.days === 'object'){
+    Object.keys(saved.days).forEach(function(c){
+      const v = Math.round(Number(saved.days[c]));
+      if (v >= 1 && v <= 14) state.days[c] = v;
+    });
+  }
+
   const defStart = toISO(addDays(TODAY, 2));
   const defEnd = toISO(addDays(TODAY, 5));
   let s = (saved && saved.start) ? saved.start : defStart;
@@ -3553,7 +3717,7 @@ function fallbackCopy(text){
 
   state.start = s; state.end = e;
 
-  renderPicked();
+  renderPlan();
   $('#start').value = state.start;
   $('#end').value = state.end;
 
