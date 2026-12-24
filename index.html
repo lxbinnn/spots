@@ -520,7 +520,7 @@ details.sfield textarea{margin:8px 0}
    note 常规提示 / warn 特别提示
    sea 季节性开放期 {s,e}（月-日）/ xd 指定日期不开放
    ============================================================ */
-const DATA_META = { version:'2026.12.26', date:'2026-12-26' };
+const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:4 };
 
 const SPOTS = {
  "北京": [
@@ -5538,6 +5538,14 @@ function addDays(d,n){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDa
 function diffDays(a,b){ return Math.round((toDate(b) - toDate(a)) / 86400000); }
 function mdShort(d){ return (d.getMonth()+1)+'/'+d.getDate(); }
 function cmpDate(a,b){ return String(a||'').localeCompare(String(b||'')); }
+/* 数据新旧比较：优先看修订号 rev（只增不减，和日期无关）；老数据没有 rev 就按历史日期折算 */
+const LEGACY_REV = { '2026-12-24':1, '2026-12-25':2, '2026-12-26':3 };
+function effRev(meta){
+  if (!meta) return 0;
+  if (typeof meta.rev === 'number') return meta.rev;
+  return LEGACY_REV[meta.date] || 0;
+}
+function isNewer(a, b){ return effRev(a) > effRev(b); }
 function timeStr(ts){
   const d = new Date(ts);
   return (d.getMonth()+1)+'/'+d.getDate()+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
@@ -5627,7 +5635,7 @@ function loadStore(){
   const builtin = { meta: Object.assign({}, DATA_META), cities: SPOTS };
   let saved = null;
   try { saved = JSON.parse(lsGet(KEY_DATA) || 'null'); } catch(e){}
-  if (saved && saved.meta && saved.meta.date && saved.cities && cmpDate(saved.meta.date, builtin.meta.date) > 0){
+  if (saved && saved.meta && saved.meta.date && saved.cities && isNewer(saved.meta, builtin.meta)){
     return { meta: saved.meta, cities: saved.cities };
   }
   return builtin;
@@ -6176,9 +6184,9 @@ function checkUpdate(manual){
         throw new Error('数据格式不对');
       }
       lsSet(KEY_CHK, String(Date.now()));
-      if (cmpDate(ds.meta.date, store.meta.date) > 0){
+      if (isNewer(ds.meta, store.meta)){
         applyDataset(ds);
-        toast('已更新到 ' + ds.meta.date);
+        toast('已更新到 ' + ds.meta.date + ' 版');
       } else if (manual){
         toast('已经是最新的（' + store.meta.date + '）');
       }
@@ -6233,7 +6241,7 @@ function updateSheet(){
   const cities = cityNames();
   let count = 0;
   cities.forEach(function(c){ count += (store.cities[c] || []).length; });
-  const newer = cmpDate(store.meta.date, DATA_META.date) > 0;
+  const newer = isNewer(store.meta, DATA_META);
   $('#dsVer').textContent = (store.meta.date || '—') + ' · ' + cities.length + ' 城 ' + count + ' 处' + (newer ? '（已更新）' : '（内置）');
   $('#dsSrc').textContent = srcUrl ? srcUrl : '内置快照，未设置数据源';
   const chk = Number(lsGet(KEY_CHK) || 0);
