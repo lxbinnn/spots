@@ -140,6 +140,7 @@ button{-webkit-tap-highlight-color:transparent}
 .sec-h em{font-style:normal;font-weight:600;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
 .sec-h::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--ink-3)}
 .sec.must .sec-h::before{background:var(--amber)}
+.sec.rec .sec-h::before{background:var(--amber)}
 .sec.free .sec-h::before{background:var(--green)}
 .sec.warn .sec-h::before{background:var(--stamp)}
 .sec.off .sec-h::before{background:var(--grey)}
@@ -165,6 +166,7 @@ button{-webkit-tap-highlight-color:transparent}
 .badge.off{color:var(--grey);background:var(--grey-soft)}
 .tag{font-size:10.5px;padding:1px 5px;border-radius:3px;background:var(--amber);color:#FFF9EE;letter-spacing:.02em;font-variant-numeric:tabular-nums}
 .tag.edit{background:var(--ink-2);color:#F6F7F0}
+.tag.warn{background:var(--stamp);color:#FFF6F1}
 
 /* 每日状态条 */
 .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:6px;padding:0 14px 12px}
@@ -315,7 +317,7 @@ button{-webkit-tap-highlight-color:transparent}
 .citysum i{display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px;vertical-align:1px}
 .citysum .d-must i{background:var(--amber)}
 .citysum .d-free i{background:var(--green)}
-.citysum .d-warn i{background:var(--stamp)}
+.citysum .d-rec i{background:var(--amber)}
 .citysum .d-off i{background:var(--grey)}
 .cityblk .sec{margin-top:14px}
 .cityblk .sec-h{font-size:12.5px;margin:0 0 8px 2px}
@@ -520,7 +522,7 @@ details.sfield textarea{margin:8px 0}
    note 常规提示 / warn 特别提示
    sea 季节性开放期 {s,e}（月-日）/ xd 指定日期不开放
    ============================================================ */
-const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:4 };
+const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:5 };
 
 const SPOTS = {
  "北京": [
@@ -5621,7 +5623,6 @@ function seaText(sea){ return sea ? (sea.s + ' 至 ' + sea.e) : '全年开放'; 
 
 function badgeOf(a, g){
   if (g === 'off') return { txt:'行程内不开放', cls:'off' };
-  if (g === 'warn') return { txt:'有闭馆日', cls:'warn' };
   if (a.b === 'must') return { txt:'需提前预约', cls:'must' };
   if (a.b === 'recommend') return { txt:'建议预约', cls:'must' };
   if (a.b === 'ticket') return { txt:'需购票', cls:'free' };
@@ -5842,10 +5843,12 @@ function render(){
       infos.forEach(function(inf,i){
         if (inf.code === 'closed' || inf.code === 'season') closedIdx.push(i); else openIdx.push(i);
       });
+      /* 预约要求优先：要预约的永远留在「需预约/建议预约」组里，闭馆日只做标记（warnDay），不再把预约景点挤去别的组 */
+      const warnDay = closedIdx.length > 0 && closedIdx.length < cdays.length;
       let g;
       if (closedIdx.length === cdays.length) g = 'off';
-      else if (closedIdx.length > 0) g = 'warn';
       else if (a.b === 'must') g = 'must';
+      else if (a.b === 'recommend') g = 'rec';
       else g = 'free';
 
       const dUntil = diffDays(TODAY_ISO, toISO(cdays[0]));
@@ -5853,7 +5856,7 @@ function render(){
       const waitOpen = (a.b === 'must' && a.adv > 0 && dUntil > a.adv);
       const openDate = waitOpen ? toISO(addDays(cdays[0], -a.adv)) : '';
 
-      items.push({ a:a, city:city, days:cdays, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil });
+      items.push({ a:a, city:city, days:cdays, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, warnDay:warnDay, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil });
     });
   });
 
@@ -5906,7 +5909,7 @@ function renderAlerts(days, items, plan){
       '</ul></section>');
   }
 
-  const warn = items.filter(function(it){ return it.g === 'warn'; });
+  const warn = items.filter(function(it){ return it.warnDay; });
   if (warn.length){
     out.push('<section class="notice notice-red"><h2>行程内要避开的闭馆日</h2><ul>' +
       warn.map(function(it){
@@ -5930,14 +5933,19 @@ function renderAlerts(days, items, plan){
   box.innerHTML = out.join('');
 }
 
+/* 预约/闭馆判定：列表分组、筛选、顶部提醒、复制文本统一用这一套 */
+function needBook(it){ return it.g !== 'off' && (it.a.b === 'must' || it.a.b === 'recommend'); }   /* 要预约（必须或建议），不管有没有闭馆日 */
+function isFree(it){ return it.g !== 'off' && (it.a.b === 'ticket' || it.a.b === 'none'); }      /* 不用预约：买票即进 / 免预约 */
+function hasClosed(it){ return !!it.warnDay || it.g === 'off'; }                                   /* 行程内有闭馆日（含全程不开放） */
+
 function renderChips(items){
   /* 定位到某个城市时，状态筛选的数量只统计这个城市 */
   const scope = state.cityFocus ? items.filter(function(i){ return i.city === state.cityFocus; }) : items;
   const cnt = {
     all: scope.length,
-    must: scope.filter(function(i){ return i.g === 'must'; }).length,
-    free: scope.filter(function(i){ return i.g === 'free'; }).length,
-    warn: scope.filter(function(i){ return i.g === 'warn' || i.g === 'off'; }).length
+    must: scope.filter(needBook).length,
+    free: scope.filter(isFree).length,
+    warn: scope.filter(hasClosed).length
   };
   const defs = [ ['all','全部'], ['must','需预约'], ['free','免预约'], ['warn','有闭馆日'] ];
   $('#chips').innerHTML = defs.map(function(d){
@@ -5970,15 +5978,13 @@ function renderCityChips(items){
 }
 
 function renderList(days, items){
-  const map = { all:['must','free','warn','off'], must:['must'], free:['free'], warn:['warn','off'] };
-  const show = map[state.filter] || map.all;
   const titles = {
     must:'全程开放 · 需提前预约',
+    rec:'全程开放 · 建议预约',
     free:'全程开放 · 免预约 / 买票即进',
-    warn:'有闭馆日 · 需要避开',
     off:'行程内不开放'
   };
-  const sumName = { must:'需提前预约', free:'免预约', warn:'有闭馆日', off:'全程不开放' };
+  const sumName = { must:'需预约', rec:'建议预约', free:'免预约·购票', off:'行程内不开放' };
   const openKey = state.reopen || '';
   const plan = CURRENT.plan;
   let html = '';
@@ -5987,15 +5993,22 @@ function renderList(days, items){
   (plan ? plan.list : []).forEach(function(entry, idx){
     if (!entry.days.length) return;
     if (state.cityFocus && entry.city !== state.cityFocus) return;
-    const cityItems = items.filter(function(it){ return it.city === entry.city; });
-    if (!cityItems.length) return;
+    const all = items.filter(function(it){ return it.city === entry.city; });
+    if (!all.length) return;
 
-    const cnt = { must:0, free:0, warn:0, off:0 };
-    cityItems.forEach(function(it){ cnt[it.g]++; });
+    /* 状态筛选：需预约=必须或建议预约（含行程内有闭馆日的），免预约=买票即进/免预约，有闭馆日=行程内有闭馆或全不开放 */
+    const cityItems = all.filter(function(it){
+      if (state.filter === 'must') return needBook(it);
+      if (state.filter === 'free') return isFree(it);
+      if (state.filter === 'warn') return hasClosed(it);
+      return true;
+    });
+
+    const cnt = { must:0, rec:0, free:0, off:0 };
+    all.forEach(function(it){ cnt[it.g]++; });
 
     let body = '';
-    ['must','free','warn','off'].forEach(function(g){
-      if (show.indexOf(g) === -1) return;
+    ['must','rec','free','off'].forEach(function(g){
       const arr = cityItems.filter(function(it){ return it.g === g; });
       if (!arr.length) return;
       body += '<section class="sec ' + g + '"><h3 class="sec-h">' + titles[g] + ' <em>' + arr.length + '</em></h3>' +
@@ -6003,7 +6016,7 @@ function renderList(days, items){
     });
     if (!body) body = '<p class="empty">这个筛选下，' + esc(entry.city) + '没有符合条件的景点。</p>';
 
-    const sum = ['must','free','warn','off'].map(function(g){
+    const sum = ['must','rec','free','off'].map(function(g){
       return cnt[g] ? '<span class="d-' + g + '"><i></i>' + sumName[g] + ' ' + cnt[g] + '</span>' : '';
     }).join('');
 
@@ -6022,7 +6035,6 @@ function renderList(days, items){
   $('#list').innerHTML = html;
   state.reopen = '';
 }
-
 function cardHTML(it, openKey){
   const days = it.days;
   const a = it.a, infos = it.infos, g = it.g;
@@ -6036,7 +6048,7 @@ function cardHTML(it, openKey){
   }).join('');
 
   let suggest = '';
-  if (g === 'warn' && it.openIdx.length){
+  if (it.warnDay && it.openIdx.length){
     const cl = it.closedIdx.map(function(i){ return mdShort(days[i]); }).join('、');
     const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(days[i]) + ' ' + WD[days[i].getDay()]; }).join('、');
     suggest = '<p class="suggest">' + esc(cl) + ' 不开放，建议改到 ' + esc(op) + '</p>';
@@ -6057,12 +6069,13 @@ function cardHTML(it, openKey){
   detail += '</div>';
 
   const tag = it.waitOpen ? '<span class="tag">' + mdShort(toDate(it.openDate)) + ' 开约</span>' : '';
+  const wdTag = it.warnDay ? '<span class="tag warn">行程内有闭馆日</span>' : '';
   const edTag = a.edited ? '<span class="tag edit">本地已改</span>' : '';
 
   return '<article class="card' + (isOpen ? ' open' : '') + '" data-g="' + g + '" data-key="' + esc(key) + '">' +
     '<button type="button" class="card-head" data-act="toggle" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
       '<span class="ch-main"><b class="ch-title">' + esc(a.n) + '</b>' +
-      '<span class="meta">' + esc(it.city) + ' · ' + esc(a.t) + ' ' + tag + edTag + '</span></span>' +
+      '<span class="meta">' + esc(it.city) + ' · ' + esc(a.t) + ' ' + tag + wdTag + edTag + '</span></span>' +
       '<span class="badge ' + bd.cls + '">' + esc(bd.txt) + '</span>' +
     '</button>' +
     '<div class="days">' + daysHTML + '</div>' +
@@ -6464,7 +6477,7 @@ function buildClip(){
   const days = CURRENT.days, items = CURRENT.items, plan = CURRENT.plan;
   const L = [];
   L.push('【' + state.cities.join('、') + '】' + mdShort(days[0]) + '–' + mdShort(days[days.length-1]) + '（' + days.length + '天）行前核对');
-  const gs = [ ['must','需提前预约'], ['free','免预约 / 买票即进'], ['warn','有闭馆日（需避开）'], ['off','行程内不开放'] ];
+  const gs = [ ['must','需提前预约'], ['rec','建议预约'], ['free','免预约 / 买票即进'], ['off','行程内不开放'] ];
 
   /* 先分城市，再在城内按状态列 */
   (plan ? plan.list : []).forEach(function(entry){
@@ -6480,7 +6493,7 @@ function buildClip(){
       arr.forEach(function(it){
         const a = it.a;
         let s = '· ' + a.n;
-        if (pair[0] === 'warn' || pair[0] === 'off'){
+        if (it.warnDay || it.g === 'off'){
           s += '｜' + it.closedIdx.map(function(i){ return mdShort(it.days[i]); }).join('、') + ' 不开放';
           if (it.openIdx.length) s += '，可去 ' + it.openIdx.map(function(i){ return mdShort(it.days[i]); }).join('、');
         }
