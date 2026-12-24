@@ -257,9 +257,24 @@ button{-webkit-tap-highlight-color:transparent}
 
 /* ---------- 城市搜索 / 多选 ---------- */
 .city-in{position:relative}
-.fld #citySearch{padding-right:2px}
-.fld #citySearch::placeholder{font-weight:400;font-size:12.5px;color:var(--ink-3);opacity:1}
+.city-bar{
+  display:flex;align-items:center;gap:6px;margin-top:4px;padding:0 3px 0 10px;
+  border:1.5px solid var(--ink);border-radius:11px;background:var(--card);
+  transition:border-color .15s,box-shadow .15s;
+}
+.city-bar:focus-within{border-color:var(--pine);box-shadow:0 0 0 3px var(--pine-soft)}
+.city-ico{flex:0 0 auto;color:var(--ink-3)}
+.city-bar:focus-within .city-ico{color:var(--pine)}
+.fld #citySearch{flex:1 1 auto;min-width:0;border:0;padding:10px 2px;font-size:15.5px;font-weight:600;background:none;box-shadow:none}
+.fld #citySearch:focus{border-bottom-color:transparent}
+.fld #citySearch::placeholder{font-weight:400;font-size:13px;color:var(--ink-3);opacity:1}
 .fld #citySearch::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+.city-go{
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;margin:3px 0;padding:8px 14px;
+  border:0;border-radius:8px;background:var(--pine);color:#fff;
+  font-size:13.5px;font-weight:700;letter-spacing:.03em;line-height:1.2;cursor:pointer;font-family:inherit;
+}
+.city-go:active{background:#0E4034;transform:translateY(1px)}
 .picked{display:flex;flex-wrap:wrap;gap:6px;padding:3px 0 5px}
 .picked:empty{display:none}
 .pick{display:inline-flex;align-items:center;padding:3px 2px 3px 10px;border-radius:999px;background:var(--pine-soft);color:var(--pine);font-size:13px;font-weight:700;line-height:1.3}
@@ -406,9 +421,13 @@ details.sfield textarea{margin:8px 0}
     <div class="trip-head"><b>行程单</b><span class="trip-sum" id="tripSum"></span></div>
     <div class="trip-body">
       <div class="fld">
-        <span>城市（可多选 · 输入名字搜索，空格隔开可一次加几个）</span>
+        <span>城市（可多选 · 空格隔开可一次搜几个）</span>
         <div class="city-in">
-          <input id="citySearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="输入城市名搜索，如：杭州 苏州，按回车一次加完" aria-label="搜索城市，可输入多个">
+          <div class="city-bar">
+            <svg class="city-ico" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.4 10.4L14 14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <input id="citySearch" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="输入城市名，如 杭州 苏州" aria-label="搜索城市，可输入多个">
+            <button type="button" class="city-go" id="cityGo" aria-label="搜索并加入城市">搜索</button>
+          </div>
           <div class="sug" id="citySug" hidden></div>
         </div>
         <ol class="clist" id="cityList" aria-label="已选城市与游玩天数"></ol>
@@ -522,7 +541,7 @@ details.sfield textarea{margin:8px 0}
    note 常规提示 / warn 特别提示
    sea 季节性开放期 {s,e}（月-日）/ xd 指定日期不开放
    ============================================================ */
-const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:5 };
+const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:6 };
 
 const SPOTS = {
  "北京": [
@@ -5777,7 +5796,10 @@ function sugHTML(){
   if (!rest.length){
     html += '<p class="sug-hint">全部城市都已经选上了</p>';
   } else if (!hits.length){
-    html += '<p class="sug-hint">没有找到「' + esc(kw) + '」相关的城市</p>';
+    const known = kw ? findMatches(kw, all) : [];
+    html += known.length
+      ? '<p class="sug-hint">「' + esc(kw) + '」已经选过了，换一个城市试试</p>'
+      : '<p class="sug-hint">没有找到「' + esc(kw) + '」相关的城市</p>';
   } else {
     html += hits.slice(0, 8).map(function(c){
       return '<button type="button" data-act="addCity" data-city="' + esc(c) + '">' + esc(c) + '<em>' + (store.cities[c] || []).length + ' 个景点</em></button>';
@@ -6450,6 +6472,11 @@ document.addEventListener('keydown', function(e){
   if (e.key === 'Escape' && !$('#mask').hidden) closeSheet();
 });
 
+$('#cityGo').addEventListener('click', function(){
+  const inp = $('#citySearch');
+  if (!inp.value.trim()){ inp.focus(); openSug(); toast('先打城市名，再点搜索'); return; }
+  commitInput();
+});
 $('#citySearch').addEventListener('input', openSug);
 $('#citySearch').addEventListener('focus', openSug);
 $('#citySearch').addEventListener('keydown', function(e){
