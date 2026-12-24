@@ -541,7 +541,7 @@ details.sfield textarea{margin:8px 0}
    note 常规提示 / warn 特别提示
    sea 季节性开放期 {s,e}（月-日）/ xd 指定日期不开放
    ============================================================ */
-const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:6 };
+const DATA_META = { version:'2026.12.24', date:'2026-12-24', rev:7 };
 
 const SPOTS = {
  "北京": [
@@ -5715,6 +5715,15 @@ function rangeText(days){
   if (!days.length) return '排不进去';
   return days.length === 1 ? mdShort(days[0]) : mdShort(days[0]) + '–' + mdShort(days[days.length - 1]);
 }
+/* 自动对齐「返回」日期：出发不变，返回 = 出发 + 各城市游玩天数之和 - 1（最多 14 天）。
+   增减天数、加城市、删城市之后都会调用，保证下面的日期跟着变。 */
+function autoEnd(){
+  const need = state.cities.reduce(function(n, c){ return n + dayWant(c); }, 0);
+  const n = Math.max(1, Math.min(14, need));
+  state.end = toISO(addDays(toDate(state.start), n - 1));
+  $('#end').value = state.end;
+}
+
 /* 按已选城市顺序，把行程天数依次切给每个城市 */
 function buildPlan(){
   const all = buildDays(state.start, state.end);
@@ -5821,7 +5830,7 @@ function addCity(c){
   if (state.cities.indexOf(c) === -1) state.cities.push(c);
   state.filter = 'all';
   $('#citySearch').value = '';
-  closeSug(); render();
+  closeSug(); autoEnd(); render();
 }
 function commitInput(){
   const inp = $('#citySearch');
@@ -5841,7 +5850,7 @@ function commitInput(){
     state.cities = state.cities.concat(added);
     state.filter = 'all';
     inp.value = '';
-    closeSug(); render();
+    closeSug(); autoEnd(); render();
   }
   if (miss.length) toast('没找到：' + miss.join('、'));
   else if (amb.length) toast('匹配到多个：' + amb.join('；') + '，打全一点');
@@ -6328,6 +6337,7 @@ document.addEventListener('click', function(e){
     state.cities = state.cities.filter(function(x){ return x !== c; });
     delete state.days[c];
     state.filter = 'all';
+    autoEnd();
     render();
     return;
   }
@@ -6336,7 +6346,7 @@ document.addEventListener('click', function(e){
     state.cities = cityNames().slice();
     state.filter = 'all';
     $('#citySearch').value = '';
-    closeSug(); render();
+    closeSug(); autoEnd(); render();
     toast('已选全部 ' + state.cities.length + ' 个城市');
     return;
   }
@@ -6344,7 +6354,14 @@ document.addEventListener('click', function(e){
     const c = el.dataset.city;
     const cur = dayWant(c);
     const nv = Math.max(1, Math.min(14, cur + (act === 'incDays' ? 1 : -1)));
-    if (nv !== cur){ state.days[c] = nv; state.filter = 'all'; render(); }
+    if (nv !== cur){
+      state.days[c] = nv;
+      state.filter = 'all';
+      autoEnd();          /* 返回日期跟着天数一起变 */
+      render();
+      const need = state.cities.reduce(function(n, x){ return n + dayWant(x); }, 0);
+      if (act === 'incDays' && need > 14) toast('单次最多按 14 天排，返回已顶到上限');
+    }
     return;
   }
   if (act === 'mvCity'){
@@ -6486,8 +6503,10 @@ $('#citySearch').addEventListener('keydown', function(e){
 $('#citySug').addEventListener('mousedown', function(e){ e.preventDefault(); });
 $('#start').addEventListener('change', function(){
   if (!this.value) return;
+  const len = Math.max(1, diffDays(state.start, state.end) + 1);   /* 原来的行程天数 */
   state.start = this.value;
-  if (diffDays(state.start, state.end) < 0) { state.end = state.start; $('#end').value = state.end; }
+  state.end = toISO(addDays(toDate(state.start), len - 1));        /* 返回按同样天数顺延，不会停在出发之前 */
+  $('#end').value = state.end;
   render();
 });
 $('#end').addEventListener('change', function(){
