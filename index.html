@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#EEEFE6">
+<title>开没开 · 景点开闭与预约速查</title>
+<style>
+/* ============================================================
+   开没开 — 视觉语言：纸质行程单 + 盖章
+   纸面暖灰绿，墨色正文，松绿为主色，印章红只用于"闭馆/警示"
+   ============================================================ */
+*,*::before,*::after{box-sizing:border-box}
+
+:root{
+  --paper:#EEEFE6;
+  --card:#FCFCF7;
+  --ink:#1B2621;
+  --ink-2:#5C6862;
+  --ink-3:#8B958E;
+  --line:#DBDCD0;
+  --line-2:#C7C9BC;
+  --pine:#145446;
+  --pine-soft:#DFEDE7;
+  --stamp:#BF4530;
+  --stamp-soft:#F8E3DC;
+  --amber:#9C6712;
+  --amber-soft:#F8ECD4;
+  --green:#1B7255;
+  --green-soft:#DFEEE7;
+  --grey:#6E7871;
+  --grey-soft:#E6E7DD;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Source Han Sans SC","Microsoft YaHei",sans-serif;
+  --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC","SimSun",serif;
+}
+
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  color:var(--ink);
+  font:400 15px/1.55 var(--sans);
+  background-color:var(--paper);
+  background-image:radial-gradient(rgba(27,38,33,.05) 1px, transparent 1px);
+  background-size:16px 16px;
+  -webkit-font-smoothing:antialiased;
+}
+body.locked{overflow:hidden}
+button,input,select,textarea{font-family:inherit}
+button{-webkit-tap-highlight-color:transparent}
+[hidden]{display:none !important}
+
+.app{max-width:560px;margin:0 auto;padding:0 16px 110px}
+
+/* ---------- 页头 ---------- */
+.mast{padding:26px 2px 4px}
+.eyebrow-btn{
+  display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:6px 0;
+  border:0;background:none;font-size:11px;letter-spacing:.14em;color:var(--ink-3);cursor:pointer;
+}
+.eyebrow-btn b{font-weight:600;letter-spacing:.04em;color:var(--ink-2);text-decoration:underline;text-decoration-color:var(--line-2);text-underline-offset:3px}
+.eyebrow-btn svg{opacity:.7;margin-top:1px}
+.mast-title{display:flex;align-items:flex-start;gap:14px}
+.mast-title h1{margin:0;font-family:var(--serif);font-size:42px;line-height:.95;letter-spacing:.04em;font-weight:700}
+.seal{
+  margin-top:2px;padding:5px 6px;border:2px solid var(--stamp);border-radius:3px;
+  color:var(--stamp);font-family:var(--serif);font-size:12px;line-height:1.2;
+  letter-spacing:.1em;font-weight:700;transform:rotate(-4deg);white-space:nowrap;
+}
+.lede{margin:12px 0 0;font-size:13.5px;line-height:1.6;color:var(--ink-2);max-width:25em}
+
+/* ---------- 行程单 ---------- */
+.trip{background:var(--card);border:1px solid var(--ink);border-radius:10px;margin-top:16px;overflow:hidden}
+.trip-head{
+  display:flex;justify-content:space-between;align-items:baseline;gap:10px;
+  padding:9px 14px;border-bottom:1px dashed var(--line-2);background:var(--pine-soft);
+  font-size:11px;letter-spacing:.1em;color:var(--pine);
+}
+.trip-head b{font-weight:700;white-space:nowrap;flex:0 0 auto}
+.trip-sum{letter-spacing:0;color:var(--ink-2);font-size:11.5px;text-align:right;line-height:1.45;min-width:0}
+.trip-body{padding:12px 14px 14px;display:grid;gap:12px}
+.fld{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fld>span{font-size:11px;letter-spacing:.08em;color:var(--ink-3)}
+.fld select,.fld input{
+  width:100%;min-width:0;border:0;border-bottom:1px solid var(--line-2);background:none;
+  padding:5px 0 4px;font-size:17px;font-weight:600;color:var(--ink);border-radius:0;
+  outline:none;appearance:none;-webkit-appearance:none;
+}
+.fld select{
+  padding-right:20px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235C6862' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 2px center;
+}
+.fld input[type="date"]{font-size:16px}
+.fld select:focus,.fld input:focus{border-bottom-color:var(--pine)}
+.row-dates{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}
+.arrow{padding-bottom:8px;color:var(--ink-3);font-size:14px}
+
+/* ---------- 更新提示 ---------- */
+.upd{margin-top:12px;border:1px solid rgba(20,84,70,.32);background:var(--pine-soft);border-radius:10px;padding:12px 14px;color:var(--pine)}
+.upd-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;font-weight:700}
+.upd-close{border:0;background:none;color:var(--pine);font-size:12px;padding:2px 2px 2px 10px;cursor:pointer;flex:0 0 auto}
+.upd ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px;max-height:250px;overflow:auto}
+.upd li{font-size:12.5px;line-height:1.5;color:var(--ink-2)}
+.upd li b{display:block;color:var(--ink);font-weight:600;font-size:12.5px}
+.upd li span{display:block;font-size:11.5px;color:var(--ink-2);word-break:break-word}
+
+/* ---------- 提示卡 ---------- */
+.notice{border-radius:10px;padding:12px 14px;margin-top:12px;border:1px solid}
+.notice h2{margin:0 0 8px;font-size:13px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
+.notice h2::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.notice ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.notice li{display:grid;grid-template-columns:minmax(0,auto) 1fr;gap:8px;align-items:baseline;font-size:13px;line-height:1.45}
+.notice li b{font-weight:600}
+.notice li span{color:var(--ink-2)}
+.notice p{margin:0 0 8px;font-size:12.5px;color:var(--ink-2)}
+.notice-red{background:var(--stamp-soft);border-color:rgba(191,69,48,.35);color:var(--stamp)}
+.notice-amber{background:var(--amber-soft);border-color:rgba(156,103,18,.3);color:var(--amber)}
+.notice-pine{background:var(--pine-soft);border-color:rgba(20,84,70,.28);color:var(--pine)}
+
+/* ---------- 筛选与图例 ---------- */
+.toolbar{margin-top:18px}
+.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;padding:2px 2px 8px}
+.chip{
+  display:inline-flex;align-items:baseline;justify-content:center;gap:6px;
+  min-height:44px;padding:11px 10px;border-radius:999px;border:1px solid var(--line-2);
+  background:var(--card);color:var(--ink-2);font-size:13px;cursor:pointer;transition:background .15s,color .15s,border-color .15s;
+}
+.chip b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#F5F6EF}
+.legend{display:flex;flex-wrap:wrap;gap:5px 12px;margin:0 2px 6px;font-size:11px;color:var(--ink-3)}
+.lg{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.lg.open{background:var(--green)}
+.lg.book{background:var(--amber)}
+.lg.closed{background:var(--stamp)}
+.lg.season{background:var(--grey)}
+
+/* ---------- 分组 ---------- */
+.sec{margin-top:20px}
+.sec-h{display:flex;align-items:center;gap:8px;margin:0 0 10px 2px;font-size:13px;font-weight:700;letter-spacing:.02em}
+.sec-h em{font-style:normal;font-weight:600;font-size:12px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.sec-h::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--ink-3)}
+.sec.must .sec-h::before{background:var(--amber)}
+.sec.free .sec-h::before{background:var(--green)}
+.sec.warn .sec-h::before{background:var(--stamp)}
+.sec.off .sec-h::before{background:var(--grey)}
+
+/* ---------- 景点票根卡 ---------- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden;position:relative}
+.card.open{border-color:var(--line-2)}
+.card-head{
+  display:flex;justify-content:space-between;align-items:flex-start;gap:10px;width:100%;
+  padding:14px 14px 10px;background:none;border:0;text-align:left;color:inherit;cursor:pointer;
+}
+.card-head:active{background:rgba(20,84,70,.04)}
+.ch-title{display:block;font-size:17px;line-height:1.3;font-weight:700;letter-spacing:.01em}
+.meta{margin:5px 0 0;font-size:11.5px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.badge{
+  flex:0 0 auto;margin-top:2px;padding:3px 7px;border:1.5px solid currentColor;border-radius:3px;
+  font-family:var(--serif);font-size:12px;line-height:1.25;font-weight:700;letter-spacing:.06em;
+  white-space:nowrap;transform:rotate(-3deg);
+}
+.badge.must{color:var(--amber);background:var(--amber-soft)}
+.badge.free{color:var(--green);background:var(--green-soft)}
+.badge.warn{color:var(--stamp);background:var(--stamp-soft)}
+.badge.off{color:var(--grey);background:var(--grey-soft)}
+.tag{font-size:10.5px;padding:1px 5px;border-radius:3px;background:var(--amber);color:#FFF9EE;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.tag.edit{background:var(--ink-2);color:#F6F7F0}
+
+/* 每日状态条 */
+.days{display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:6px;padding:0 14px 12px}
+.day{border-radius:6px;padding:5px 2px 4px;text-align:center;border-bottom:3px solid}
+.day b{display:block;font-size:15px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+.day span{display:block;font-size:10px;line-height:1.3;opacity:.72}
+.day i{display:block;font-style:normal;font-size:11px;font-weight:700;line-height:1.4}
+.day.open{background:var(--green-soft);border-color:var(--green);color:var(--green)}
+.day.book{background:var(--amber-soft);border-color:var(--amber);color:var(--amber)}
+.day.closed{background:var(--stamp-soft);border-color:var(--stamp);color:var(--stamp)}
+.day.season{background:var(--grey-soft);border-color:var(--grey);color:var(--grey)}
+
+/* 三行事实 */
+.facts{margin:0;padding:0 14px 12px;display:grid;gap:5px}
+.facts>div{display:grid;grid-template-columns:38px 1fr;gap:8px;align-items:baseline}
+.facts dt{font-size:11.5px;color:var(--ink-3)}
+.facts dd{margin:0;font-size:13px;font-weight:500;color:var(--ink);line-height:1.45}
+
+.suggest{margin:0 14px 12px;padding:6px 9px;border-radius:6px;background:var(--stamp-soft);color:var(--stamp);font-size:12px}
+
+/* 展开详情 */
+.detail{padding:12px 14px 14px;border-top:1px dashed var(--line-2);margin-top:2px}
+.drow{display:grid;grid-template-columns:54px 1fr;gap:8px;margin:0 0 8px;font-size:13px;line-height:1.5}
+.drow em{font-style:normal;font-size:11.5px;color:var(--ink-3);padding-top:1px}
+.dwarn span{color:var(--stamp)}
+.dlist{list-style:none;margin:10px 0;padding:10px 0 0;border-top:1px dashed var(--line);display:grid;gap:6px}
+.dlist li{display:flex;justify-content:space-between;gap:12px;font-size:12.5px}
+.dl-date{color:var(--ink-3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dl-st{text-align:right}
+.dl-st.open{color:var(--green)}
+.dl-st.book{color:var(--amber)}
+.dl-st.closed{color:var(--stamp)}
+.dl-st.season{color:var(--grey)}
+.ghost{
+  width:100%;min-height:42px;padding:10px 14px;border:1px solid var(--ink);border-radius:8px;
+  background:none;color:var(--ink);font-size:13px;cursor:pointer;
+}
+.ghost:active{background:var(--paper)}
+.ghost + .ghost{margin-top:8px}
+
+/* 修正表单 */
+.edit{margin-top:12px;padding:12px;border:1px solid var(--line-2);border-radius:10px;background:var(--paper);display:grid;gap:10px}
+.edit-t{margin:0;font-size:12px;color:var(--ink-3)}
+.edit label{display:grid;gap:4px;font-size:11.5px;color:var(--ink-3)}
+.edit input[type="text"],.edit input[type="number"],.edit select,.edit textarea{
+  width:100%;border:1px solid var(--line-2);border-radius:7px;background:#fff;
+  padding:9px 10px;font-size:13.5px;color:var(--ink);-webkit-appearance:none;appearance:none;
+}
+.edit select{
+  padding-right:24px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235C6862' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 9px center;
+}
+.edit-2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dows{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 10px}
+.dows legend{font-size:11.5px;color:var(--ink-3);margin-bottom:6px;padding:0}
+.dows label{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--ink)}
+.dows input{width:16px;height:16px;accent-color:var(--pine);margin:0}
+.edit-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.edit-btns .sbtn{min-height:40px}
+
+/* ---------- 页脚 ---------- */
+.foot{margin-top:28px;padding:16px 14px;border-top:1px solid var(--line-2);font-size:12px;color:var(--ink-2);line-height:1.65}
+.foot h2{margin:0 0 8px;font-size:12px;letter-spacing:.12em;color:var(--ink-3);font-weight:600}
+.foot ul{margin:0;padding-left:16px;display:grid;gap:5px}
+
+/* ---------- 底部操作条 ---------- */
+.bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:20;
+  padding:8px 16px calc(10px + env(safe-area-inset-bottom));
+  background:linear-gradient(180deg,rgba(238,239,230,0) 0%,var(--paper) 46%);
+}
+.bar-inner{max-width:560px;margin:0 auto}
+.primary{
+  width:100%;min-height:48px;border:0;border-radius:10px;background:var(--pine);color:#F4FAF7;
+  font-size:14.5px;font-weight:600;letter-spacing:.02em;cursor:pointer;
+}
+.primary:active{background:#0F4034}
+
+.toast{
+  position:fixed;left:50%;bottom:84px;transform:translate(-50%,10px);
+  background:var(--ink);color:#F4F5EE;padding:10px 16px;border-radius:8px;font-size:13px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;white-space:nowrap;max-width:90vw;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.empty{padding:28px 14px;text-align:center;font-size:13px;color:var(--ink-3)}
+
+/* ---------- 数据面板 ---------- */
+.mask{position:fixed;inset:0;background:rgba(18,26,22,.44);z-index:40;display:flex;align-items:flex-end}
+.sheet{
+  width:100%;max-width:560px;margin:0 auto;background:var(--card);
+  border-radius:16px 16px 0 0;max-height:88vh;overflow:auto;
+  padding:0 16px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -10px 34px rgba(0,0,0,.18);
+}
+.sheet-head{
+  position:sticky;top:0;background:var(--card);display:flex;justify-content:space-between;align-items:center;
+  padding:16px 0 10px;border-bottom:1px solid var(--line);z-index:2;
+}
+.sheet-head h2{margin:0;font-size:16px;font-weight:700}
+.sheet-close{border:0;background:none;font-size:13px;color:var(--ink-2);padding:8px 2px;cursor:pointer}
+.srow{display:flex;justify-content:space-between;gap:14px;font-size:12.5px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.srow em{font-style:normal;color:var(--ink-3);flex:0 0 auto}
+.srow b{font-weight:600;text-align:right;word-break:break-all}
+.sbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px;margin:14px 0 2px}
+.sbtns.two{grid-template-columns:1fr 1fr}
+.sbtn{min-height:42px;border:1px solid var(--ink);background:none;border-radius:8px;font-size:13px;color:var(--ink);cursor:pointer}
+.sbtn:active{background:var(--paper)}
+.sbtn.primary2{background:var(--pine);border-color:var(--pine);color:#F4FAF7}
+.sfield{margin-top:16px}
+.sfield>label{display:block;font-size:11.5px;color:var(--ink-3);margin-bottom:6px}
+.sfield input[type="url"],.sfield textarea{
+  width:100%;border:1px solid var(--line-2);border-radius:8px;background:#fff;
+  padding:10px;font-size:13px;color:var(--ink);
+}
+.shint{font-size:11.5px;color:var(--ink-3);line-height:1.65;margin:8px 0 0}
+details.sfield summary{font-size:13px;color:var(--ink);cursor:pointer;padding:6px 0;list-style:none;display:flex;align-items:center;gap:6px}
+details.sfield summary::-webkit-details-marker{display:none}
+details.sfield summary::before{content:"＋";color:var(--ink-3);font-size:13px}
+details.sfield[open] summary::before{content:"－"}
+details.sfield textarea{margin:8px 0}
+
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;animation:none !important}
+}
+@media (min-width:640px){
+  .app{padding-top:6px}
+  .mast{padding-top:34px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="mast">
+    <button type="button" class="eyebrow-btn" data-act="openSheet" aria-label="打开数据管理">
+      <span>行前速查 · 数据截至 <b id="dataDate"></b></span>
+      <svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true"><path d="M1 1l3.5 3.5L8 1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+    </button>
+    <div class="mast-title">
+      <h1>开没开</h1>
+      <span class="seal">行前<br>核对</span>
+    </div>
+    <p class="lede">选好城市和日期，哪些开着、哪些要提前约、哪天会闭馆，一眼看完。</p>
+  </header>
+
+  <!-- ===== 行程单 ===== -->
+  <section class="trip" aria-label="行程设置">
+    <div class="trip-head"><b>行程单</b><span class="trip-sum" id="tripSum"></span></div>
+    <div class="trip-body">
+      <label class="fld">
+        <span>城市</span>
+        <select id="city" aria-label="城市"></select>
+      </label>
+      <div class="row-dates">
+        <label class="fld">
+          <span>出发</span>
+          <input type="date" id="start" aria-label="出发日期">
+        </label>
+        <span class="arrow">→</span>
+        <label class="fld">
+          <span>返回</span>
+          <input type="date" id="end" aria-label="返回日期">
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <div id="updateBanner"></div>
+  <div id="alerts"></div>
+
+  <!-- ===== 筛选 / 图例 ===== -->
+  <div class="toolbar">
+    <div class="chips" id="chips" role="group" aria-label="筛选"></div>
+    <p class="legend">
+      <span><i class="lg open"></i>可直接去</span>
+      <span><i class="lg book"></i>需先预约</span>
+      <span><i class="lg closed"></i>闭馆</span>
+      <span><i class="lg season"></i>未在开放季</span>
+    </p>
+  </div>
+
+  <main id="list"></main>
+
+  <section class="foot">
+    <h2>怎么判断的</h2>
+    <ul>
+      <li>每张卡片按「每周固定闭馆日 + 季节性开放期 + 指定日期公告」逐天推算，再叠上预约规则。</li>
+      <li>规则整理自各景区官网、官方公众号与政务公开信息，内置版本更新于 <span id="dataDate2"></span>，适用于常规运营日。</li>
+      <li>法定节假日期间，原本周一闭馆的场馆通常照常开放，闭馆往往顺延至节后，请以官方公告为准。</li>
+      <li>放票时间、名额、临时检修都会变：点卡片里的「搜最新公告」核验，或在数据面板里更新一条数据。</li>
+    </ul>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="bar-inner">
+    <button class="primary" id="copyBtn">复制这份行前清单</button>
+  </div>
+</div>
+
+<!-- ===== 数据面板 ===== -->
+<div class="mask" id="mask" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="数据管理">
+    <div class="sheet-head">
+      <h2>数据</h2>
+      <button type="button" class="sheet-close" data-act="closeSheet">收起</button>
+    </div>
+
+    <div class="srow"><em>当前数据</em><b id="dsVer">—</b></div>
+    <div class="srow"><em>数据来源</em><b id="dsSrc">—</b></div>
+    <div class="srow"><em>上次检查</em><b id="dsChk">—</b></div>
+    <div class="srow"><em>本机修正</em><b id="dsOv">—</b></div>
+
+    <div class="sbtns">
+      <button type="button" class="sbtn primary2" data-act="check">检查更新</button>
+      <button type="button" class="sbtn" data-act="pickFile">导入 JSON</button>
+      <button type="button" class="sbtn" data-act="export">导出 JSON</button>
+    </div>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+    <div class="sfield">
+      <label for="srcInput">数据源地址（填了之后，每次打开自动拉取最新）</label>
+      <input id="srcInput" type="url" inputmode="url" autocomplete="off" placeholder="https://…/spots-data.json">
+      <div class="sbtns two">
+        <button type="button" class="sbtn primary2" data-act="saveSrc">保存并检查</button>
+        <button type="button" class="sbtn" data-act="clearSrc">清空</button>
+      </div>
+      <p class="shint">把「导出 JSON」得到的文件放到能公开访问、允许跨域的地方（GitHub raw、Gitee raw、对象存储都行），链接填在上面。以后只改这个文件：本页每次打开自动比对日期，有新版就替换，并把改动的景点逐条列出来（开放时间、闭馆日、预约、票价）。</p>
+    </div>
+
+    <details class="sfield">
+      <summary>粘贴 JSON 文本导入</summary>
+      <textarea id="pasteArea" rows="4" placeholder="把 JSON 内容粘在这里"></textarea>
+      <div class="sbtns"><button type="button" class="sbtn" data-act="pasteImport">导入这段 JSON</button></div>
+    </details>
+
+    <div class="sbtns">
+      <button type="button" class="sbtn" data-act="resetData">恢复内置数据</button>
+    </div>
+    <p class="shint">数据只存在这台设备的浏览器里；换设备或清缓存后，会回到内置版本，或重新从数据源拉取。</p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   数据区（内置快照，可直接编辑）
+   字段说明：
+   n 名称 / t 类型 / h 开放时间 / p 票价
+   cw 每周闭馆日（0=周日 … 6=周六）/ ho 法定节假日除外
+   b 预约要求：must 必须实名预约 / recommend 建议预约 / ticket 需购票 / none 免预约
+   adv 可提前预约天数 / rt 放票时间 / ch 预约渠道
+   note 常规提示 / warn 特别提示
+   sea 季节性开放期 {s,e}（月-日）/ xd 指定日期不开放
+   ============================================================ */
+const DATA_META = { version:'2026.12.24', date:'2026-12-24' };
+
+const SPOTS = {
+'北京': [
+  {n:'故宫博物院', t:'博物馆', h:'8:30–17:00（旺季4–10月）｜8:30–16:30（淡季11–3月）', p:'60元 / 40元（淡季）',
+   cw:[1], ho:true, b:'must', adv:7, rt:'20:00', ch:'微信小程序「故宫博物院」',
+   note:'不售当日票，实名预约，参观当日刷身份证入馆；周一闭馆（法定节假日除外）。'},
+  {n:'中国国家博物馆', t:'博物馆', h:'9:00–17:00（16:00 停止入馆）；6.1–10.31 延至 17:30', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, rt:'17:00', ch:'国博官网 / 小程序「国家博物馆官方预约」',
+   note:'每个账号每周限约 1 次、每次最多 5 人；同一证件每月限约 4 次。'},
+  {n:'天安门广场', t:'城市地标', h:'全天开放（升旗仪式按日出时间）', p:'免费',
+   cw:[], b:'must', adv:7, ch:'小程序「天安门广场预约参观」',
+   note:'广场需实名预约，提前 1–7 天；看升旗建议提前 1 小时到安检口。'},
+  {n:'八达岭长城', t:'古迹', h:'7:30–17:00（旺季）｜8:00–16:30（淡季）', p:'40元（旺季）/ 35元（淡季）',
+   cw:[], b:'must', adv:7, ch:'公众号「八达岭长城」/ 官网',
+   note:'实名预约购票，旺季限流，周末名额紧张。'},
+  {n:'颐和园', t:'园林', h:'6:30–18:00（淡季）｜6:00–20:00（旺季）', p:'20元（淡季）/ 30元（旺季）',
+   cw:[], b:'ticket', ch:'线上或现场购票',
+   note:'大门免预约，刷身份证入园；佛香阁等园中园需另买联票。'},
+  {n:'天坛公园', t:'古迹', h:'6:00–22:00（公园）｜8:00–17:00（景点）', p:'10元（公园）/ 34元（联票）',
+   cw:[], b:'none', ch:'现场或线上购票',
+   note:'公园区域免预约；祈年殿、回音壁等需联票。'},
+  {n:'北京环球影城', t:'乐园', h:'9:00–20:00（随运营日调整）', p:'528元起（日期票价）',
+   cw:[], b:'must', adv:0, ch:'官方 App / 小程序「北京环球度假区」',
+   note:'需按日期购票并预约入园，实名制；旺季日期票会提前售罄。'}
+],
+'上海': [
+  {n:'上海博物馆（人民广场馆）', t:'博物馆', h:'9:00–17:00（15:00 停止入场）', p:'需购票（美洲大展期间）',
+   cw:[1], ho:true, b:'ticket', ch:'上博微信小程序 / 现场售票处',
+   note:'「世界树之巅：美洲古代文明大展」期间（至 2027.11.14）全馆需购票，常设展请去东馆。'},
+  {n:'上海博物馆东馆', t:'博物馆', h:'10:00–18:00（17:00 停止入场）', p:'免费',
+   cw:[2], ho:true, b:'none', ch:'免预约，B1 东门刷身份证入馆',
+   note:'周二闭馆（国定节假日除外）；数字馆等互动空间需另行预约。'},
+  {n:'东方明珠', t:'城市地标', h:'8:00–22:00（21:00 停止入场）', p:'259元起（组合票）',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'无需预约，节假日排队较长。'},
+  {n:'上海迪士尼乐园', t:'乐园', h:'8:30–20:30（随运营日调整）', p:'475元起（日期票价）',
+   cw:[], b:'must', adv:0, ch:'官方 App / 小程序「上海迪士尼度假区」',
+   note:'实名购票、一证一票/天，入园需预约日期。'},
+  {n:'外滩', t:'城市地标', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式滨江步道',
+   note:'节假日实施人流管控与单向通行。'},
+  {n:'豫园', t:'园林', h:'9:00–16:30（16:00 停止入园）', p:'40元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'园林需购票；豫园商城、城隍庙街区全天开放。'},
+  {n:'上海自然博物馆', t:'博物馆', h:'9:00–17:00（16:00 停止入场）', p:'30元',
+   cw:[1], ho:true, b:'must', adv:7, ch:'公众号「上海自然博物馆」',
+   note:'周一闭馆（国定节假日除外），实名分时段预约购票。'}
+],
+'西安': [
+  {n:'秦始皇帝陵博物院（兵马俑）', t:'博物馆', h:'8:30–16:30（淡季 11.16–3.15）｜8:30–18:00（旺季）', p:'120元',
+   cw:[], b:'must', adv:7, ch:'官网 / 公众号「秦始皇帝陵博物院」',
+   note:'全员实名预约购票，凭身份证入园；全年开放（除夕除外）。'},
+  {n:'陕西历史博物馆（本馆）', t:'博物馆', h:'9:00–17:30（冬季 11.15–3.14）｜8:30–18:00（夏季）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:5, rt:'17:00', ch:'公众号「陕西历史博物馆」',
+   note:'提前 5 天 17:00 放票，日限 12000 人，周末与节假日很快约满；周一闭馆（法定节假日除外）。'},
+  {n:'陕西历史博物馆（秦汉馆）', t:'博物馆', h:'9:30–17:00（16:00 停止检票）', p:'免费',
+   cw:[2], ho:true, b:'must', adv:5, rt:'17:30', ch:'公众号「陕西历史博物馆」',
+   note:'提前 5 天 17:30 放票；两馆门票不通用；周二闭馆（法定节假日除外）。'},
+  {n:'大雁塔·大慈恩寺', t:'寺庙', h:'8:00–17:30', p:'40元（登塔另收）',
+   cw:[], b:'ticket', ch:'现场购票',
+   note:'寺庙与广场免预约；北广场音乐喷泉晚间场次人多。'},
+  {n:'西安城墙', t:'古迹', h:'8:00–22:00', p:'54元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'各城门均可上墙，永宁门（南门）最热闹。'},
+  {n:'华清宫', t:'古迹', h:'7:00–19:00', p:'120元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'《长恨歌》演出需另行购票，旺季提前订。'},
+  {n:'回民街', t:'街区', h:'全天（店铺约 10:00–23:00）', p:'免费',
+   cw:[], b:'none', ch:'开放式街区',
+   note:'无需预约。'}
+],
+'成都': [
+  {n:'成都大熊猫繁育研究基地', t:'动物园', h:'7:30–18:00（3–10月）｜8:00–17:00（11–2月）', p:'55元',
+   cw:[], b:'must', adv:14, ch:'公众号 / 小程序「成都大熊猫繁育研究基地」',
+   note:'须实名预约，最多提前 14 天，分上午/下午场，日限流；花花所在的六号别墅区域每周一闭馆。'},
+  {n:'成都武侯祠博物馆', t:'博物馆', h:'9:00–18:00', p:'50元',
+   cw:[], b:'must', adv:14, ch:'官网 / 公众号「成都武侯祠」',
+   note:'实名预约购票，可提前 14 天；一张证件每天限 1 票。'},
+  {n:'三星堆博物馆', t:'博物馆', h:'8:30–18:00（延时场次另计）', p:'72元',
+   cw:[], b:'must', adv:5, rt:'20:00', ch:'官网 / 公众号「三星堆博物馆」',
+   note:'每日 20:00 放票，可提前 5 天预约日间票、延时票；只有官方渠道售票。'},
+  {n:'杜甫草堂', t:'园林', h:'8:00–18:00', p:'50元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'学生半价，园内讲解需另付。'},
+  {n:'宽窄巷子', t:'街区', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式街区',
+   note:'节假日实施人流管控。'},
+  {n:'都江堰景区', t:'古迹', h:'8:00–18:00', p:'80元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'从离堆公园入口进，建议预留半天。'},
+  {n:'青城山', t:'山岳', h:'8:00–17:00', p:'前山 90元 / 后山 20元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'前山看道观、后山走山路，别买错票。'}
+],
+'杭州': [
+  {n:'灵隐寺·飞来峰', t:'寺庙', h:'7:30–17:00（分上午/下午两场）', p:'免费（2025年12月起）',
+   cw:[], b:'must', adv:7, rt:'08:00', ch:'小程序「杭州灵隐飞来峰」（微信/支付宝）',
+   note:'免费但必须实名分时预约，提前 1–7 天，不支持当日预约；上午场 7:30–12:00，下午场 12:00–17:00。'},
+  {n:'西湖（苏堤·白堤）', t:'湖泊', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式湖岸',
+   note:'湖岸免预约；游船、雷峰塔等单独购票。'},
+  {n:'浙江省博物馆（之江馆）', t:'博物馆', h:'9:00–17:00（16:30 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'none', ch:'免预约，持身份证入馆',
+   note:'周一闭馆，遇法定节假日开放并顺延至节后第一天。'},
+  {n:'雷峰塔', t:'古迹', h:'8:00–20:00（19:30 停止入场）', p:'40元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'傍晚登塔看西湖全景，人比白天少。'},
+  {n:'宋城景区', t:'乐园', h:'10:00–21:00（《宋城千古情》按场次）', p:'按场次定价（含演出）',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'演出票分场次，建议提前 1 天买。'},
+  {n:'良渚博物院', t:'博物馆', h:'9:00–17:00（16:30 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'recommend', ch:'公众号「良渚博物院」',
+   note:'周一闭馆（法定节假日除外）；免票，建议提前在公众号预约。'},
+  {n:'河坊街', t:'街区', h:'全天（店铺约 9:00–22:00）', p:'免费',
+   cw:[], b:'none', ch:'开放式街区', note:''}
+],
+'南京': [
+  {n:'南京博物院', t:'博物馆', h:'9:00–17:00（16:00 停止检票）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, rt:'16:00', ch:'小程序「南京博物院」/ 官网',
+   note:'全员预约，提前 7 天、每日 16:00 放票；周一闭馆（寒暑假及法定节假日另行通知）。'},
+  {n:'侵华日军南京大屠杀遇难同胞纪念馆', t:'纪念馆', h:'8:30–16:30', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, rt:'08:00 / 17:00', ch:'公众号「侵华日军南京大屠杀遇难同胞纪念馆」（唯一渠道）',
+   note:'提前 1–7 天预约，每日 8:00、17:00 放票；史实展、利济巷陈列馆、三个必胜展区需分别预约。'},
+  {n:'中山陵陵寝', t:'古迹', h:'8:30–17:00（16:30 停止入场）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, ch:'公众号「中山陵园风景区」',
+   note:'陵寝需预约参观，周一闭馆（法定节假日除外）；明孝陵、音乐台等另购票。'},
+  {n:'明孝陵', t:'古迹', h:'6:30–18:00', p:'70元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'与灵谷景区、美龄宫有联票（100元）。'},
+  {n:'总统府', t:'博物馆', h:'8:30–17:00（16:00 停止入园）', p:'35元',
+   cw:[1], ho:true, b:'must', adv:7, ch:'公众号「南京总统府」',
+   note:'周一闭馆（法定节假日除外）；实名预约购票。'},
+  {n:'夫子庙·秦淮河', t:'街区', h:'街区全天（游船 9:00–21:30）', p:'街区免费',
+   cw:[], b:'none', ch:'开放式街区',
+   note:'街区免预约；秦淮河游船现场购票。'},
+  {n:'鸡鸣寺', t:'寺庙', h:'7:30–17:00', p:'10元',
+   cw:[], b:'ticket', ch:'现场购票',
+   note:'樱花季（3 月）人流大，需错峰。'}
+],
+'苏州': [
+  {n:'苏州博物馆（本馆）', t:'博物馆', h:'9:00–17:00（16:00 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, rt:'每日 8:00–23:00', ch:'小程序「苏州博物馆全预约」/ 官网',
+   note:'提前 7 天（含当天）预约，每张身份证每天限 1 次；当日有余票也可约，15:40 截止；周一闭馆（法定节假日除外）。'},
+  {n:'拙政园', t:'园林', h:'7:30–17:30（17:00 停止入园）', p:'80元（旺季）/ 70元（淡季）',
+   cw:[], b:'must', adv:7, ch:'小程序「君到苏州」',
+   note:'实名分时预约购票，节假日名额紧张。'},
+  {n:'留园', t:'园林', h:'7:30–17:30', p:'55元',
+   cw:[], b:'must', adv:7, ch:'小程序「君到苏州」',
+   note:'实名分时预约购票。'},
+  {n:'狮子林', t:'园林', h:'7:30–17:30', p:'40元',
+   cw:[], b:'must', adv:7, ch:'小程序「君到苏州」',
+   note:'实名分时预约购票。'},
+  {n:'虎丘', t:'古迹', h:'7:30–18:00', p:'70元',
+   cw:[], b:'must', adv:7, ch:'小程序「君到苏州」',
+   note:'实名分时预约购票。'},
+  {n:'平江路', t:'街区', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式街区',
+   note:'免预约；评弹、游船另购票。'}
+],
+'厦门': [
+  {n:'鼓浪屿', t:'海岛', h:'轮渡 7:10–21:00（按航班）', p:'船票 35元往返（岛上景点另购）',
+   cw:[], b:'must', adv:15, rt:'每日 9:00', ch:'小程序「屿见厦门」',
+   note:'实名购票，提前 15 天预售，每日 9:00 放第 15 天船票；码头不售当日散客票，上岛日限 5 万人。'},
+  {n:'厦门大学（思明校区）', t:'校园', h:'按预约时段入校', p:'免费',
+   cw:[], b:'must', adv:3, rt:'每日 0:00', ch:'公众号「厦门大学访客预约系统」',
+   note:'预约+摇号：提前 3 个自然日开放登记，每日 0 点放号，15:00 关闭次日通道。',
+   xd:['2026-12-31'], warn:'校方公告：12 月 31 日举办重大活动，当日所有时段暂停接待参观。'},
+  {n:'南普陀寺', t:'寺庙', h:'6:00–18:00', p:'免费',
+   cw:[], b:'must', adv:4, ch:'公众号「厦门南普陀寺」',
+   note:'免费但需实名预约，可提前 4 天。'},
+  {n:'胡里山炮台', t:'古迹', h:'7:30–18:00', p:'25元',
+   cw:[], b:'ticket', ch:'现场购票', note:'现场买票即可。'},
+  {n:'厦门园林植物园', t:'园林', h:'6:30–18:00', p:'30元',
+   cw:[], b:'ticket', ch:'现场或线上购票',
+   note:'雨林世界、多肉区最热门，上午光线最好。'},
+  {n:'曾厝垵', t:'街区', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式街区', note:''},
+  {n:'环岛路', t:'城市地标', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放道路', note:'骑行道约 31 公里，避开正午。'}
+],
+'长沙': [
+  {n:'湖南博物院', t:'博物馆', h:'9:00–17:00（16:00 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:5, rt:'20:00', ch:'公众号 / 小程序「湖南博物院」',
+   note:'提前 5 天（不含当天）预约，每日 20:00 放票；周一闭馆（法定节假日顺延）。'},
+  {n:'岳麓山', t:'山岳', h:'6:00–23:00', p:'免费',
+   cw:[], b:'must', adv:3, rt:'每日 0:00', ch:'公众号「岳麓山 橘子洲旅游区」',
+   note:'免费实名预约，可提前 3 天，每天 0 点放票。'},
+  {n:'橘子洲', t:'景区', h:'7:00–22:00', p:'免费',
+   cw:[], b:'must', adv:3, rt:'每日 0:00', ch:'公众号「岳麓山 橘子洲旅游区」',
+   note:'免费实名预约，可提前 3 天；日限 8 万人。'},
+  {n:'岳麓书院', t:'古迹', h:'8:00–17:30', p:'40元',
+   cw:[], b:'ticket', ch:'现场购票',
+   note:'现场购票；在岳麓山东侧，进山需先预约岳麓山。'},
+  {n:'太平街', t:'街区', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式街区', note:''}
+],
+'重庆': [
+  {n:'重庆中国三峡博物馆', t:'博物馆', h:'9:00–17:00（16:00 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'none', ch:'免预约，凭有效身份证件入馆',
+   note:'2025 年 10 月起取消预约；周一闭馆。'},
+  {n:'洪崖洞', t:'街区', h:'全天（亮灯约 18:00–23:00）', p:'免费',
+   cw:[], b:'none', ch:'开放式景区',
+   note:'节假日实施限流与单向通行。'},
+  {n:'长江索道', t:'城市地标', h:'8:00–21:00（冬季）', p:'30元单程 / 50元往返',
+   cw:[], b:'must', adv:1, ch:'公众号「长江索道」',
+   note:'建议提前线上购票选时段，节假日易售罄。',
+   warn:'2026 年 12 月 7–21 日曾年度检修停运，出行前确认是否已恢复。'},
+  {n:'白公馆·渣滓洞', t:'纪念馆', h:'9:00–17:00', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, ch:'公众号「红岩博物馆」',
+   note:'免费实名预约；周一闭馆（法定节假日除外）。'},
+  {n:'磁器口古镇', t:'街区', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式街区', note:''},
+  {n:'解放碑', t:'城市地标', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式商圈', note:''}
+],
+'广州': [
+  {n:'广东省博物馆', t:'博物馆', h:'9:00–17:00（16:00 停止入馆）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, rt:'22:00', ch:'公众号「广东省博物馆」（唯一渠道）',
+   note:'全员（含儿童）实名预约，提前 7 天，每晚 22:00 放票；同一账号 14 天内限 1 单、每单最多 5 人。'},
+  {n:'广州塔', t:'城市地标', h:'9:30–22:30', p:'150元起',
+   cw:[], b:'ticket', ch:'线上购票',
+   note:'建议至少提前 1 天买票，傍晚与周末时段紧张。'},
+  {n:'长隆旅游度假区', t:'乐园', h:'9:30–18:00（各园区不同，部分夜场至 21:00）', p:'按园区定价',
+   cw:[], b:'ticket', ch:'官方渠道按日期购票',
+   note:'欢乐世界、野生动物世界需分别买票，建议提前 1 天以上。'},
+  {n:'南越王博物院', t:'博物馆', h:'9:00–17:30（16:45 停止入场）', p:'免费',
+   cw:[1], ho:true, b:'must', adv:7, ch:'公众号「南越王博物院」',
+   note:'周一闭馆（法定节假日除外），需实名预约。'},
+  {n:'沙面', t:'街区', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式街区', note:''},
+  {n:'永庆坊', t:'街区', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式街区', note:'粤剧艺术博物馆、李小龙祖居在片区内。'}
+],
+'哈尔滨': [
+  {n:'哈尔滨冰雪大世界', t:'乐园', h:'10:00–22:00（21:30 停止入园）', p:'328元（12/24 起）/ 298元（12/16–23）',
+   cw:[], b:'must', adv:0, ch:'小程序「哈尔滨冰雪大世界官方商城」等官方授权渠道',
+   note:'第 28 届于 2026 年 12 月 16 日开园，需按日期购票入园，12 月 6 日 9:00 起预售。',
+   sea:{s:'12-16', e:'02-28'}, warn:'闭园日期以官方公告为准，通常持续到 2 月底。'},
+  {n:'中央大街', t:'街区', h:'全天', p:'免费', cw:[], b:'none', ch:'开放式街区', note:''},
+  {n:'圣索菲亚教堂', t:'城市地标', h:'8:30–17:00（广场全天）', p:'广场免费，入内 20元',
+   cw:[], b:'ticket', ch:'现场购票', note:'外观与广场无需门票。'},
+  {n:'太阳岛风景区', t:'景区', h:'8:30–17:00', p:'免费（雪博会另购票）',
+   cw:[], b:'none', ch:'开放式景区', note:'冬季太阳岛雪博会另设展区，按当年公告。'},
+  {n:'东北虎林园', t:'动物园', h:'8:30–16:30', p:'90元',
+   cw:[], b:'ticket', ch:'现场或线上购票', note:'观虎车按场次发车。'},
+  {n:'松花江·斯大林公园', t:'城市地标', h:'全天', p:'免费',
+   cw:[], b:'none', ch:'开放式江畔', note:'冬季江面冰上项目以现场为准。'}
+]
+};
+
+const WD = ['周日','周一','周二','周三','周四','周五','周六'];
+
+/* ---------- 本地存储键 ---------- */
+const KEY_STATE='kaimenkai.v1', KEY_DATA='kaimenkai.data', KEY_SRC='kaimenkai.src', KEY_CHK='kaimenkai.chk', KEY_OV='kaimenkai.overlay';
+
+/* 默认数据源：任何人第一次打开都会自动去这个地址取最新数据（不用手动填） */
+const DEFAULT_SRC='https://raw.githubusercontent.com/lxbinnn/spots/main/spots-data.json';
+
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function lsDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+/* ============================================================
+   日期与工具
+   ============================================================ */
+function pad2(n){ return String(n).padStart(2,'0'); }
+function toISO(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function toDate(s){ const p = String(s).split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); }
+function addDays(d,n){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate()+n); return x; }
+function diffDays(a,b){ return Math.round((toDate(b) - toDate(a)) / 86400000); }
+function mdShort(d){ return (d.getMonth()+1)+'/'+d.getDate(); }
+function cmpDate(a,b){ return String(a||'').localeCompare(String(b||'')); }
+function timeStr(ts){
+  const d = new Date(ts);
+  return (d.getMonth()+1)+'/'+d.getDate()+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());
+}
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+const TODAY = new Date(); TODAY.setHours(0,0,0,0);
+const TODAY_ISO = toISO(TODAY);
+
+function inSeason(d, sea){
+  const md = pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+  return sea.s <= sea.e ? (md >= sea.s && md <= sea.e) : (md >= sea.s || md <= sea.e);
+}
+
+/* 单日状态：open 可去 / book 需预约 / closed 闭馆 / season 未在开放季 */
+function dayInfo(a, d){
+  const iso = toISO(d);
+  if (a.xd.indexOf(iso) !== -1) return { code:'closed', label:'停', text:'当日暂停接待参观' };
+  if (a.sea && !inSeason(d, a.sea)) return { code:'season', label:'停', text:'不在开放季，园区关闭' };
+  if (a.cw.indexOf(d.getDay()) !== -1) {
+    return { code:'closed', label:'闭', text:'每周'+WD[d.getDay()]+'闭馆'+(a.ho?'（法定节假日除外）':'') };
+  }
+  if (a.b === 'must') return { code:'book', label:'约', text:'开放，需提前预约' };
+  return { code:'open', label:'开', text:'开放，可直接前往' };
+}
+
+function norm(a){
+  return {
+    n:a.n, t:a.t||'景点', h:a.h||'以官方公告为准', p:a.p||'免费',
+    cw:(a.cw||[]).slice(), ho:!!a.ho,
+    b:a.b||'none', adv:a.adv||0, rt:a.rt||'', ch:a.ch||'',
+    note:a.note||'', warn:a.warn||'', sea:a.sea||null, xd:(a.xd||[]).slice()
+  };
+}
+
+function buildDays(startISO, endISO){
+  let s = toDate(startISO), e = toDate(endISO);
+  if (isNaN(s)) s = TODAY;
+  if (isNaN(e) || e < s) e = s;
+  const out = []; let cur = new Date(s.getFullYear(), s.getMonth(), s.getDate());
+  while (cur <= e && out.length < 14) { out.push(new Date(cur)); cur = addDays(cur,1); }
+  return out;
+}
+
+function bookText(a){
+  if (a.b === 'must') {
+    if (a.adv > 0) return '提前 '+a.adv+' 天' + (a.rt ? ' · '+a.rt+' 放票' : '');
+    return '必须实名预约';
+  }
+  if (a.b === 'recommend') return '建议提前在公众号预约';
+  if (a.b === 'ticket') return '需购票，现场或线上买';
+  return '无需预约';
+}
+
+function cwText(a){
+  if (!a.cw.length) return '全年无固定闭馆日';
+  return a.cw.map(function(d){ return WD[d]; }).join('、') + '闭馆' + (a.ho ? '（法定节假日除外）' : '');
+}
+
+function bookFull(a){
+  if (a.b === 'must') return '必须预约' + (a.adv ? ' · 提前'+a.adv+'天' : '') + (a.rt ? ' · '+a.rt+'放票' : '') + (a.ch ? ' · '+a.ch : '');
+  if (a.b === 'recommend') return '建议预约' + (a.ch ? ' · '+a.ch : '');
+  if (a.b === 'ticket') return '需购票';
+  return '免预约';
+}
+
+function seaText(sea){ return sea ? (sea.s + ' 至 ' + sea.e) : '全年开放'; }
+
+function badgeOf(a, g){
+  if (g === 'off') return { txt:'行程内不开放', cls:'off' };
+  if (g === 'warn') return { txt:'有闭馆日', cls:'warn' };
+  if (a.b === 'must') return { txt:'需提前预约', cls:'must' };
+  if (a.b === 'recommend') return { txt:'建议预约', cls:'must' };
+  if (a.b === 'ticket') return { txt:'需购票', cls:'free' };
+  return { txt:'免预约', cls:'free' };
+}
+
+/* ============================================================
+   数据集：内置快照 / 本机缓存 / 本机修正
+   ============================================================ */
+function loadStore(){
+  const builtin = { meta: Object.assign({}, DATA_META), cities: SPOTS };
+  let saved = null;
+  try { saved = JSON.parse(lsGet(KEY_DATA) || 'null'); } catch(e){}
+  if (saved && saved.meta && saved.meta.date && saved.cities && cmpDate(saved.meta.date, builtin.meta.date) > 0){
+    return { meta: saved.meta, cities: saved.cities };
+  }
+  return builtin;
+}
+
+let store = loadStore();
+let srcUrl = (function(){ const v = lsGet(KEY_SRC); return v === null ? DEFAULT_SRC : v; })();
+let overlay = {};
+try { overlay = JSON.parse(lsGet(KEY_OV) || '{}') || {}; } catch(e){ overlay = {}; }
+
+function saveOverlay(){ lsSet(KEY_OV, JSON.stringify(overlay)); }
+
+function getSpots(city){
+  return (store.cities[city] || []).map(function(a){
+    const key = city + '|' + a.n;
+    const ov = overlay[key];
+    const merged = ov ? Object.assign({}, a, ov) : a;
+    const n = norm(merged);
+    n.edited = !!ov;
+    return n;
+  });
+}
+
+function cityNames(){ return Object.keys(store.cities); }
+
+/* ============================================================
+   状态
+   ============================================================ */
+const state = { city:'北京', start:'', end:'', filter:'all', reopen:'' };
+let CURRENT = { days:[], items:[] };
+
+function save(){
+  lsSet(KEY_STATE, JSON.stringify({ city:state.city, start:state.start, end:state.end }));
+}
+
+/* ============================================================
+   渲染
+   ============================================================ */
+const $ = function(s){ return document.querySelector(s); };
+
+function buildCityOptions(){
+  const cities = cityNames();
+  if (cities.indexOf(state.city) === -1) state.city = cities[0] || '';
+  $('#city').innerHTML = cities.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('');
+  $('#city').value = state.city;
+}
+
+function render(){
+  const days = buildDays(state.start, state.end);
+  const spots = getSpots(state.city);
+
+  const items = spots.map(function(a){
+    const infos = days.map(function(d){ return dayInfo(a, d); });
+    const closedIdx = [], openIdx = [];
+    infos.forEach(function(inf,i){
+      if (inf.code === 'closed' || inf.code === 'season') closedIdx.push(i); else openIdx.push(i);
+    });
+    let g;
+    if (closedIdx.length === days.length) g = 'off';
+    else if (closedIdx.length > 0) g = 'warn';
+    else if (a.b === 'must') g = 'must';
+    else g = 'free';
+
+    const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
+    /* 预约窗口是否已开：可提前 adv 天约，今天还没进到窗口内就是"未开放" */
+    const waitOpen = (a.b === 'must' && a.adv > 0 && dUntil > a.adv);
+    const openDate = waitOpen ? toISO(addDays(days[0], -a.adv)) : '';
+
+    return { a:a, infos:infos, closedIdx:closedIdx, openIdx:openIdx, g:g, waitOpen:waitOpen, openDate:openDate, dUntil:dUntil };
+  });
+
+  CURRENT = { days:days, items:items };
+
+  renderTrip(days);
+  renderAlerts(days, items);
+  renderChips(items);
+  renderList(days, items);
+  save();
+}
+
+function renderTrip(days){
+  const n = days.length;
+  const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
+  const dAfter = diffDays(TODAY_ISO, toISO(days[n-1]));
+  let s = (n > 1 ? mdShort(days[0]) + '–' + mdShort(days[n-1]) : mdShort(days[0])) + ' · ' + n + ' 天';
+  if (dUntil > 0) s += ' · 距出发 ' + dUntil + ' 天';
+  else if (dAfter >= 0) s += ' · 行程进行中';
+  else s += ' · 日期已过去';
+  $('#tripSum').textContent = s;
+}
+
+function renderAlerts(days, items){
+  const box = $('#alerts');
+  const out = [];
+
+  const dUntil = diffDays(TODAY_ISO, toISO(days[0]));
+  if (diffDays(TODAY_ISO, toISO(days[days.length-1])) < 0){
+    out.push('<section class="notice notice-amber"><h2>所选日期已经过去</h2><p>换一个出发日期，结果会跟着更新。</p></section>');
+  }
+
+  const warn = items.filter(function(it){ return it.g === 'warn'; });
+  if (warn.length){
+    out.push('<section class="notice notice-red"><h2>行程内要避开的闭馆日</h2><ul>' +
+      warn.map(function(it){
+        const cl = it.closedIdx.map(function(i){ return mdShort(days[i]) + ' ' + WD[days[i].getDay()]; }).join('、');
+        const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(days[i]); }).join('、');
+        return '<li><b>' + esc(it.a.n) + '</b><span>' + esc(cl) + ' 不开放' + (op ? ' · 可改到 ' + esc(op) : '') + '</span></li>';
+      }).join('') + '</ul></section>');
+  }
+
+  const waitList = items.filter(function(it){ return it.waitOpen; });
+  if (waitList.length && dUntil >= 0){
+    out.push('<section class="notice notice-pine"><h2>预约窗口还没开</h2>' +
+      '<p>这些景点现在还不能约，到标注日期才会放票，记进日历：</p><ul>' +
+      waitList.map(function(it){
+        const od = toDate(it.openDate);
+        return '<li><b>' + esc(it.a.n) + '</b><span>' + mdShort(od) + ' ' + WD[od.getDay()] + ' 起可约' +
+          (it.a.rt ? ' · ' + esc(it.a.rt) + ' 放票' : '') + '</span></li>';
+      }).join('') + '</ul></section>');
+  }
+
+  box.innerHTML = out.join('');
+}
+
+function renderChips(items){
+  const cnt = {
+    all: items.length,
+    must: items.filter(function(i){ return i.g === 'must'; }).length,
+    free: items.filter(function(i){ return i.g === 'free'; }).length,
+    warn: items.filter(function(i){ return i.g === 'warn' || i.g === 'off'; }).length
+  };
+  const defs = [ ['all','全部'], ['must','需预约'], ['free','免预约'], ['warn','有闭馆日'] ];
+  $('#chips').innerHTML = defs.map(function(d){
+    return '<button type="button" class="chip' + (state.filter === d[0] ? ' on' : '') + '" data-f="' + d[0] + '">' +
+      d[1] + ' <b>' + cnt[d[0]] + '</b></button>';
+  }).join('');
+}
+
+function renderList(days, items){
+  const map = { all:['must','free','warn','off'], must:['must'], free:['free'], warn:['warn','off'] };
+  const show = map[state.filter] || map.all;
+  const titles = {
+    must:'全程开放 · 需提前预约',
+    free:'全程开放 · 免预约 / 买票即进',
+    warn:'有闭馆日 · 需要避开',
+    off:'行程内不开放'
+  };
+  const openKey = state.reopen || '';
+  let html = '';
+  ['must','free','warn','off'].forEach(function(g){
+    if (show.indexOf(g) === -1) return;
+    const arr = items.filter(function(it){ return it.g === g; });
+    if (!arr.length) return;
+    html += '<section class="sec ' + g + '"><h2 class="sec-h">' + titles[g] + ' <em>' + arr.length + '</em></h2>' +
+      arr.map(function(it){ return cardHTML(it, days, openKey); }).join('') + '</section>';
+  });
+  if (!html) html = '<p class="empty">这个筛选下没有景点，换个条件看看。</p>';
+  $('#list').innerHTML = html;
+  state.reopen = '';
+}
+
+function cardHTML(it, days, openKey){
+  const a = it.a, infos = it.infos, g = it.g;
+  const bd = badgeOf(a, g);
+  const key = state.city + '|' + a.n;
+  const isOpen = key === openKey;
+
+  const daysHTML = infos.map(function(inf, i){
+    const d = days[i];
+    return '<div class="day ' + inf.code + '"><b>' + d.getDate() + '</b><span>' + WD[d.getDay()] + '</span><i>' + inf.label + '</i></div>';
+  }).join('');
+
+  let suggest = '';
+  if (g === 'warn' && it.openIdx.length){
+    const cl = it.closedIdx.map(function(i){ return mdShort(days[i]); }).join('、');
+    const op = it.openIdx.slice(0,3).map(function(i){ return mdShort(days[i]) + ' ' + WD[days[i].getDay()]; }).join('、');
+    suggest = '<p class="suggest">' + esc(cl) + ' 不开放，建议改到 ' + esc(op) + '</p>';
+  }
+
+  let detail = '<div class="detail"' + (isOpen ? '' : ' hidden') + '>';
+  if (a.ch) detail += '<p class="drow"><em>预约渠道</em><span>' + esc(a.ch) + '</span></p>';
+  if (a.note) detail += '<p class="drow"><em>提示</em><span>' + esc(a.note) + '</span></p>';
+  if (a.warn) detail += '<p class="drow dwarn"><em>特别提示</em><span>' + esc(a.warn) + '</span></p>';
+  if (a.edited) detail += '<p class="drow"><em>来源</em><span>这一条是你在本机手动改的，已被标记。</span></p>';
+  detail += '<ul class="dlist">' + infos.map(function(inf, i){
+    const d = days[i];
+    return '<li><span class="dl-date">' + mdShort(d) + ' ' + WD[d.getDay()] + '</span><span class="dl-st ' + inf.code + '">' + esc(inf.text) + '</span></li>';
+  }).join('') + '</ul>';
+  detail += '<button type="button" class="ghost" data-act="search" data-q="' + esc(a.n) + '">搜「' + esc(a.n) + '」最新公告</button>';
+  detail += '<button type="button" class="ghost" data-act="editToggle">时间变了？修正这一条</button>';
+  detail += editFormHTML(a, key);
+  detail += '</div>';
+
+  const tag = it.waitOpen ? '<span class="tag">' + mdShort(toDate(it.openDate)) + ' 开约</span>' : '';
+  const edTag = a.edited ? '<span class="tag edit">本地已改</span>' : '';
+
+  return '<article class="card' + (isOpen ? ' open' : '') + '" data-g="' + g + '" data-key="' + esc(key) + '">' +
+    '<button type="button" class="card-head" data-act="toggle" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
+      '<span class="ch-main"><b class="ch-title">' + esc(a.n) + '</b>' +
+      '<span class="meta">' + esc(a.t) + ' · ' + esc(state.city) + ' ' + tag + edTag + '</span></span>' +
+      '<span class="badge ' + bd.cls + '">' + esc(bd.txt) + '</span>' +
+    '</button>' +
+    '<div class="days">' + daysHTML + '</div>' +
+    suggest +
+    '<dl class="facts">' +
+      '<div><dt>开放</dt><dd>' + esc(a.h) + '</dd></div>' +
+      '<div><dt>预约</dt><dd>' + esc(bookText(a)) + '</dd></div>' +
+      '<div><dt>票价</dt><dd>' + esc(a.p) + '</dd></div>' +
+    '</dl>' +
+    detail +
+  '</article>';
+}
+
+function editFormHTML(a, key){
+  const opts = [['must','必须实名预约'],['recommend','建议预约'],['ticket','需购票'],['none','免预约']];
+  const dows = [[1,'周一'],[2,'周二'],[3,'周三'],[4,'周四'],[5,'周五'],[6,'周六'],[0,'周日']];
+  return '<form class="edit" hidden data-key="' + esc(key) + '">' +
+    '<p class="edit-t">修正这一条（只存在本机，不动内置数据）</p>' +
+    '<label>开放时间<input type="text" name="h" value="' + esc(a.h) + '"></label>' +
+    '<div class="edit-2">' +
+      '<label>预约要求<select name="b">' + opts.map(function(o){
+        return '<option value="' + o[0] + '"' + (a.b === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+      }).join('') + '</select></label>' +
+      '<label>提前几天<input type="number" name="adv" min="0" max="30" inputmode="numeric" value="' + (a.adv || 0) + '"></label>' +
+    '</div>' +
+    '<fieldset class="dows"><legend>每周闭馆日（都不选就是全年开放）</legend>' +
+      dows.map(function(d){
+        return '<label><input type="checkbox" name="cw" value="' + d[0] + '"' + (a.cw.indexOf(d[0]) > -1 ? ' checked' : '') + '><span>' + d[1] + '</span></label>';
+      }).join('') +
+      '<label><input type="checkbox" name="ho"' + (a.ho ? ' checked' : '') + '><span>节假日除外</span></label>' +
+    '</fieldset>' +
+    '<label>补充提示<textarea name="note" rows="2">' + esc(a.note) + '</textarea></label>' +
+    '<div class="edit-btns">' +
+      '<button type="submit" class="sbtn primary2">保存修正</button>' +
+      '<button type="button" class="sbtn" data-act="cancelEdit">取消</button>' +
+      (a.edited ? '<button type="button" class="sbtn" data-act="restoreItem">恢复原样</button>' : '') +
+    '</div>' +
+  '</form>';
+}
+
+/* ============================================================
+   数据更新：差异比对 / 拉取 / 导入导出
+   ============================================================ */
+function diffData(oldDs, newDs){
+  const out = [];
+  const seen = {};
+  const cities = Object.keys(oldDs.cities).concat(Object.keys(newDs.cities));
+  cities.forEach(function(city){
+    if (seen[city]) return; seen[city] = 1;
+    const prev = {}, next = {};
+    (oldDs.cities[city] || []).forEach(function(a){ prev[a.n] = a; });
+    (newDs.cities[city] || []).forEach(function(a){ next[a.n] = a; });
+
+    Object.keys(next).forEach(function(name){
+      const a = norm(next[name]);
+      const b = prev[name] ? norm(prev[name]) : null;
+      if (!b){ out.push({ city:city, name:name, changes:[{ label:'新增景点' }] }); return; }
+      const ch = [];
+      if (a.h !== b.h) ch.push({ label:'开放时间', from:b.h, to:a.h });
+      if (JSON.stringify(a.cw) !== JSON.stringify(b.cw) || a.ho !== b.ho) ch.push({ label:'闭馆日', from:cwText(b), to:cwText(a) });
+      if (bookFull(a) !== bookFull(b)) ch.push({ label:'预约', from:bookFull(b), to:bookFull(a) });
+      if (a.p !== b.p) ch.push({ label:'票价', from:b.p, to:a.p });
+      if (a.warn !== b.warn) ch.push({ label:'特别提示', from:b.warn || '无', to:a.warn || '无' });
+      if (a.note !== b.note) ch.push({ label:'提示', from:b.note || '无', to:a.note || '无' });
+      if (JSON.stringify(a.sea) !== JSON.stringify(b.sea)) ch.push({ label:'开放季', from:seaText(b.sea), to:seaText(a.sea) });
+      if (JSON.stringify(a.xd) !== JSON.stringify(b.xd)) ch.push({ label:'暂停日期', from:(b.xd || []).join('、') || '无', to:(a.xd || []).join('、') || '无' });
+      if (ch.length) out.push({ city:city, name:name, changes:ch });
+    });
+
+    Object.keys(prev).forEach(function(name){
+      if (!next[name]) out.push({ city:city, name:name, changes:[{ label:'已移除' }] });
+    });
+  });
+  return out;
+}
+
+function showUpdate(changes, label){
+  const box = $('#updateBanner');
+  box.innerHTML = '<section class="upd"><div class="upd-head"><span>' + esc(label) + ' · ' + changes.length + ' 条变化</span>' +
+    '<button type="button" class="upd-close" data-act="closeUpd">收起</button></div><ul>' +
+    changes.slice(0,15).map(function(c){
+      return '<li><b>' + esc(c.name) + '</b>' + c.changes.map(function(x){
+        return '<span>' + esc(x.label) + (x.from !== undefined ? '：' + esc(x.from) + ' → ' + esc(x.to) : '') + '</span>';
+      }).join('') + '</li>';
+    }).join('') + (changes.length > 15 ? '<li><span>另有 ' + (changes.length - 15) + ' 条变化…</span></li>' : '') +
+    '</ul></section>';
+}
+
+function applyDataset(ds){
+  const changes = diffData(store, ds);
+  store = { meta: ds.meta, cities: ds.cities };
+  lsSet(KEY_DATA, JSON.stringify(store));
+  $('#dataDate').textContent = store.meta.date || DATA_META.date;
+  if (cityNames().indexOf(state.city) === -1) state.city = cityNames()[0] || '';
+  buildCityOptions();
+  render();
+  if (changes.length){
+    showUpdate(changes, '数据已更新至 ' + (store.meta.date || '—'));
+  }
+  if (!$('#mask').hidden) updateSheet();
+}
+
+function checkUpdate(manual){
+  if (!srcUrl){ if (manual) toast('还没填数据源地址'); return; }
+  if (manual) toast('正在检查…');
+  const ctrl = new AbortController();
+  const timer = setTimeout(function(){ ctrl.abort(); }, 8000);
+  const url = srcUrl + (srcUrl.indexOf('?') > -1 ? '&' : '?') + '_t=' + Date.now();
+
+  fetch(url, { cache:'no-store', signal: ctrl.signal })
+    .then(function(res){
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(function(ds){
+      if (!ds || !ds.meta || !ds.meta.date || !ds.cities || typeof ds.cities !== 'object'){
+        throw new Error('数据格式不对');
+      }
+      lsSet(KEY_CHK, String(Date.now()));
+      if (cmpDate(ds.meta.date, store.meta.date) > 0){
+        applyDataset(ds);
+        toast('已更新到 ' + ds.meta.date);
+      } else if (manual){
+        toast('已经是最新的（' + store.meta.date + '）');
+      }
+      updateSheet();
+    })
+    .catch(function(err){
+      clearTimeout(timer);
+      if (manual) toast('拉取失败：' + (err.message || '网络或跨域限制'));
+      lsSet(KEY_CHK, String(Date.now()));
+      updateSheet();
+    });
+}
+
+function exportData(){
+  const cities = {};
+  cityNames().forEach(function(c){
+    cities[c] = (store.cities[c] || []).map(function(a){
+      const x = norm(a);
+      return { n:x.n, t:x.t, h:x.h, p:x.p, cw:x.cw, ho:x.ho, b:x.b, adv:x.adv, rt:x.rt, ch:x.ch, note:x.note, warn:x.warn, sea:x.sea, xd:x.xd };
+    });
+  });
+  const ds = { meta: Object.assign({}, store.meta, { version:(store.meta.date || '').replace(/-/g, '.') }), cities: cities };
+  const blob = new Blob([JSON.stringify(ds, null, 2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'spots-data-' + (store.meta.date || 'export') + '.json';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 3000);
+  toast('已导出 JSON');
+}
+
+function importText(text){
+  let ds;
+  try { ds = JSON.parse(text); } catch(err){ toast('JSON 解析失败，检查一下格式'); return; }
+  if (!ds || !ds.meta || !ds.meta.date || !ds.cities || typeof ds.cities !== 'object'){
+    toast('缺少 meta 或 cities 字段'); return;
+  }
+  let n = 0;
+  Object.keys(ds.cities).forEach(function(c){
+    if (!Array.isArray(ds.cities[c])) ds.cities[c] = [];
+    n += ds.cities[c].length;
+  });
+  if (!n){ toast('里面没有景点数据'); return; }
+  applyDataset(ds);
+  toast('已导入 ' + n + ' 个景点（' + ds.meta.date + '）');
+}
+
+/* ============================================================
+   数据面板
+   ============================================================ */
+function updateSheet(){
+  const cities = cityNames();
+  let count = 0;
+  cities.forEach(function(c){ count += (store.cities[c] || []).length; });
+  const newer = cmpDate(store.meta.date, DATA_META.date) > 0;
+  $('#dsVer').textContent = (store.meta.date || '—') + ' · ' + cities.length + ' 城 ' + count + ' 处' + (newer ? '（已更新）' : '（内置）');
+  $('#dsSrc').textContent = srcUrl ? srcUrl : '内置快照，未设置数据源';
+  const chk = Number(lsGet(KEY_CHK) || 0);
+  $('#dsChk').textContent = chk ? timeStr(chk) : '还没检查过';
+  const ovN = Object.keys(overlay).length;
+  $('#dsOv').textContent = ovN ? ovN + ' 处（仅本机）' : '无';
+  $('#srcInput').value = srcUrl;
+}
+
+function openSheet(){
+  $('#mask').hidden = false;
+  document.body.classList.add('locked');
+  updateSheet();
+}
+function closeSheet(){
+  $('#mask').hidden = true;
+  document.body.classList.remove('locked');
+}
+
+/* ============================================================
+   交互
+   ============================================================ */
+document.addEventListener('click', function(e){
+  const chip = e.target.closest('.chip');
+  if (chip){ state.filter = chip.dataset.f; render(); return; }
+
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+
+  if (act === 'toggle'){
+    const card = el.closest('.card');
+    const det = card.querySelector('.detail');
+    const open = card.classList.toggle('open');
+    det.hidden = !open;
+    el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    return;
+  }
+  if (act === 'search'){
+    const q = encodeURIComponent(el.dataset.q + ' 开放时间 预约 公告');
+    window.open('https://www.baidu.com/s?wd=' + q, '_blank');
+    return;
+  }
+  if (act === 'openSheet'){ openSheet(); return; }
+  if (act === 'closeSheet'){ closeSheet(); return; }
+  if (act === 'closeUpd'){ $('#updateBanner').innerHTML = ''; return; }
+  if (act === 'check'){ checkUpdate(true); return; }
+  if (act === 'pickFile'){ $('#fileInput').click(); return; }
+  if (act === 'export'){ exportData(); return; }
+  if (act === 'resetData'){
+    store = { meta: Object.assign({}, DATA_META), cities: SPOTS };
+    lsDel(KEY_DATA);
+    $('#dataDate').textContent = DATA_META.date;
+    $('#updateBanner').innerHTML = '';
+    buildCityOptions(); render(); updateSheet();
+    toast('已恢复内置数据');
+    return;
+  }
+  if (act === 'saveSrc'){
+    const v = $('#srcInput').value.trim();
+    if (!v){ toast('先填一个 JSON 链接'); return; }
+    if (!/^https?:\/\//i.test(v)){ toast('需要 http(s) 开头的链接'); return; }
+    srcUrl = v; lsSet(KEY_SRC, v); updateSheet();
+    checkUpdate(true);
+    return;
+  }
+  if (act === 'clearSrc'){
+    srcUrl = ''; lsDel(KEY_SRC); updateSheet(); toast('已清空数据源');
+    return;
+  }
+  if (act === 'pasteImport'){ importText($('#pasteArea').value); return; }
+
+  if (act === 'editToggle'){
+    const form = el.closest('.detail').querySelector('form.edit');
+    form.hidden = !form.hidden;
+    if (!form.hidden){ form.scrollIntoView({block:'nearest'}); }
+    return;
+  }
+  if (act === 'cancelEdit'){
+    const form = el.closest('form.edit');
+    form.hidden = true;
+    return;
+  }
+  if (act === 'restoreItem'){
+    const form = el.closest('form.edit');
+    delete overlay[form.dataset.key];
+    saveOverlay();
+    state.reopen = form.dataset.key;
+    render();
+    toast('已恢复这一条的内置数据');
+    return;
+  }
+});
+
+document.addEventListener('submit', function(e){
+  const form = e.target.closest('form.edit');
+  if (!form) return;
+  e.preventDefault();
+  const fd = new FormData(form);
+  const cw = fd.getAll('cw').map(Number).sort();
+  overlay[form.dataset.key] = {
+    h: String(fd.get('h') || '').trim() || '以官方公告为准',
+    b: String(fd.get('b') || 'none'),
+    adv: Math.max(0, Math.min(30, Number(fd.get('adv')) || 0)),
+    cw: cw,
+    ho: fd.get('ho') === 'on',
+    note: String(fd.get('note') || '').trim()
+  };
+  saveOverlay();
+  state.reopen = form.dataset.key;
+  render();
+  toast('已保存修正（仅本机生效）');
+});
+
+$('#fileInput').addEventListener('change', function(){
+  const f = this.files && this.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = function(){ importText(String(rd.result)); };
+  rd.readAsText(f);
+  this.value = '';
+});
+
+$('#mask').addEventListener('click', function(e){
+  if (e.target === this) closeSheet();
+});
+
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && !$('#mask').hidden) closeSheet();
+});
+
+$('#city').addEventListener('change', function(){ state.city = this.value; state.filter = 'all'; render(); });
+$('#start').addEventListener('change', function(){
+  if (!this.value) return;
+  state.start = this.value;
+  if (diffDays(state.start, state.end) < 0) { state.end = state.start; $('#end').value = state.end; }
+  render();
+});
+$('#end').addEventListener('change', function(){
+  if (!this.value) return;
+  state.end = this.value;
+  if (diffDays(state.start, state.end) < 0) { state.start = state.end; $('#start').value = state.start; }
+  render();
+});
+
+/* ============================================================
+   复制行前清单
+   ============================================================ */
+function buildClip(){
+  const days = CURRENT.days, items = CURRENT.items;
+  const L = [];
+  L.push('【' + state.city + '】' + mdShort(days[0]) + '–' + mdShort(days[days.length-1]) + '（' + days.length + '天）行前核对');
+  const gs = [ ['must','需提前预约'], ['free','免预约 / 买票即进'], ['warn','有闭馆日（需避开）'], ['off','行程内不开放'] ];
+  gs.forEach(function(pair){
+    const arr = items.filter(function(it){ return it.g === pair[0]; });
+    if (!arr.length) return;
+    L.push('');
+    L.push('■ ' + pair[1] + '（' + arr.length + '）');
+    arr.forEach(function(it){
+      const a = it.a;
+      let s = '· ' + a.n;
+      if (pair[0] === 'warn' || pair[0] === 'off'){
+        s += '｜' + it.closedIdx.map(function(i){ return mdShort(days[i]); }).join('、') + ' 不开放';
+        if (it.openIdx.length) s += '，可去 ' + it.openIdx.map(function(i){ return mdShort(days[i]); }).join('、');
+      }
+      if (a.b === 'must' || a.b === 'recommend'){
+        s += '｜' + (a.adv ? '提前' + a.adv + '天' : '需预约') + (a.rt ? ' ' + a.rt + '放票' : '');
+        if (a.ch) s += '｜' + a.ch;
+      }
+      if (it.waitOpen) s += '｜' + mdShort(toDate(it.openDate)) + ' 起可约';
+      L.push(s);
+    });
+  });
+  L.push('');
+  L.push('数据截至 ' + store.meta.date + '，出发前请以各景区官方公告为准。');
+  return L.join('\n');
+}
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2000);
+}
+
+$('#copyBtn').addEventListener('click', function(){
+  const text = buildClip();
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){ toast('清单已复制'); }, function(){ fallbackCopy(text); });
+  } else { fallbackCopy(text); }
+});
+
+function fallbackCopy(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed'; ta.style.top = '-1000px';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); toast('清单已复制'); } catch(e){ toast('复制失败，请长按选择'); }
+  document.body.removeChild(ta);
+}
+
+/* ============================================================
+   初始化
+   ============================================================ */
+(function init(){
+  $('#dataDate').textContent = store.meta.date || DATA_META.date;
+  $('#dataDate2').textContent = DATA_META.date;
+
+  let saved = null;
+  try { saved = JSON.parse(lsGet(KEY_STATE) || 'null'); } catch(e){}
+
+  const cities = cityNames();
+  state.city = (saved && saved.city && cities.indexOf(saved.city) > -1) ? saved.city : (cities[0] || '北京');
+
+  const defStart = toISO(addDays(TODAY, 2));
+  const defEnd = toISO(addDays(TODAY, 5));
+  let s = (saved && saved.start) ? saved.start : defStart;
+  let e = (saved && saved.end) ? saved.end : defEnd;
+  if (diffDays(TODAY_ISO, e) < 0) { s = defStart; e = defEnd; }
+
+  state.start = s; state.end = e;
+
+  buildCityOptions();
+  $('#start').value = state.start;
+  $('#end').value = state.end;
+
+  render();
+
+  /* 配了数据源就自动检查一次（不影响首屏） */
+  if (srcUrl) setTimeout(function(){ checkUpdate(false); }, 700);
+})();
+</script>
+</body>
+</html>
