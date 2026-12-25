@@ -196,6 +196,12 @@ button{-webkit-tap-highlight-color:transparent}
 .suggest{margin:0 14px 12px;padding:6px 9px;border-radius:6px;background:var(--stamp-soft);color:var(--stamp);font-size:12px}
 
 /* 展开详情 */
+.expand-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 28px);margin:10px 14px 12px;min-height:42px;padding:9px 10px;border:1px dashed var(--line-2);border-radius:9px;background:#fff;color:var(--ink-2);font:inherit;font-size:12.5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.expand-btn:active{background:rgba(20,84,70,.05)}
+.expand-btn b{font-weight:600;color:var(--pine);letter-spacing:.02em}
+.expand-btn span{color:var(--ink-3);font-size:11.5px}
+.expand-btn i{font-style:normal;color:var(--pine);font-size:10px;transform:translateY(-.5px)}
+.card.open .expand-btn{background:var(--pine-soft,#EAF2EF);border-style:solid;border-color:rgba(20,84,70,.28)}
 .detail{padding:12px 14px 14px;border-top:1px dashed var(--line-2);margin-top:2px}
 .drow{display:grid;grid-template-columns:54px 1fr;gap:8px;margin:0 0 8px;font-size:13px;line-height:1.5}
 .drow em{font-style:normal;font-size:11.5px;color:var(--ink-3);padding-top:1px}
@@ -7409,6 +7415,11 @@ function cardHTML(it, openKey){
       '<div><dt>预约</dt><dd>' + esc(bookText(a)) + '</dd></div>' +
       '<div><dt>票价</dt><dd>' + esc(a.p) + '</dd></div>' +
     '</dl>' +
+    '<button type="button" class="expand-btn" data-act="toggle" aria-expanded="' + (isOpen ? 'true' : 'false') + '">' +
+      '<b>' + (isOpen ? '收起详情' : '展开详情') + '</b>' +
+      '<span>' + (isOpen ? '点击收起' : '票价分类 · 预约渠道 · 提示') + '</span>' +
+      '<i>' + (isOpen ? '▴' : '▾') + '</i>' +
+    '</button>' +
     detail +
   '</article>';
 }
@@ -7683,7 +7694,9 @@ document.addEventListener('click', function(e){
     const det = card.querySelector('.detail');
     const open = card.classList.toggle('open');
     det.hidden = !open;
-    el.setAttribute('aria-expanded', open ? 'true' : 'false');
+    card.querySelectorAll('[data-act="toggle"]').forEach(function(b){ b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    const eb = card.querySelector('.expand-btn');
+    if (eb){ eb.querySelector('b').textContent = open ? '收起详情' : '展开详情'; eb.querySelector('span').textContent = open ? '点击收起' : '票价分类 · 预约渠道 · 提示'; eb.querySelector('i').textContent = open ? '▴' : '▾'; }
     return;
   }
   if (act === 'search'){
