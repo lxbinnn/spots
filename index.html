@@ -1075,10 +1075,33 @@
       .category-grid { grid-template-columns: 1fr; }
       .order-steps { grid-template-columns: 1fr 1fr; }
       .packing-head { flex-direction: column; }
-      .actions { width: 100%; }
-      .actions button { flex: 1; }
-      .reuse-actions { width: 100%; }
-      .reuse-actions .small-btn { flex: 1; }
+      .actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .actions button {
+        flex: none;
+        width: 100%;
+        min-width: 0;
+        padding: 0 8px;
+        font-size: 13.5px;
+        white-space: nowrap;
+      }
+      .reuse-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .reuse-actions .small-btn {
+        width: 100%;
+        min-width: 0;
+        padding: 0 8px;
+        white-space: nowrap;
+      }
+      .reuse-actions .small-btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
       .common-items { grid-template-columns: 1fr; }
     }
 
@@ -2483,7 +2506,7 @@
       }).join("");
 
       dayPlannerTotal.textContent = `共 ${total} 天`;
-      dayPlannerHint.textContent = "按城市顺序依次排日期；点 ↑ ↓ 调换城市，点删除可去掉城市；改完点“搜索”或“生成清单”更新天气与清单。";
+      dayPlannerHint.textContent = "按城市顺序依次排日期；点 ↑ ↓ 调换城市，点 × 可去掉城市；改完点“搜索”或“生成清单”更新天气与清单。";
       dayPlanner.hidden = false;
       endInput.readOnly = true;
       endInput.setAttribute("readonly", "readonly");
